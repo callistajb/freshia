@@ -18,6 +18,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
 import { auth, db } from "../firebaseConfig";
 import { resolveUserAvatar, saveCustomUserAvatar } from "../utils/avatarSync";
 
@@ -386,6 +387,7 @@ export default function EditProfileScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+      <BottomNavBar activeTab="profile" />
     </View>
   );
 }
@@ -426,7 +428,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   avatarSection: {
     alignItems: "center",

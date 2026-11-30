@@ -21,7 +21,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TouchableOpacity,
   TextInput,
@@ -517,12 +516,34 @@ export default function ProfileScreen() {
                 Tampilkan peringatan masa simpan buah
               </Text>
             </View>
-            <Switch
-              value={reminderEnabled}
-              onValueChange={toggleReminder}
-              trackColor={{ false: "#E0D6D6", true: "#F4A4A1" }}
-              thumbColor={reminderEnabled ? "#C8201B" : "#F4F3F4"}
-            />
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => toggleReminder(!reminderEnabled)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: reminderEnabled }}
+              style={[
+                styles.customSwitchTrack,
+                reminderEnabled
+                  ? styles.customSwitchTrackOn
+                  : styles.customSwitchTrackOff,
+              ]}
+            >
+              {reminderEnabled ? (
+                <>
+                  <Text style={styles.customSwitchLabelOn}>ON</Text>
+                  <View
+                    style={[styles.customSwitchThumb, styles.customSwitchThumbOn]}
+                  />
+                </>
+              ) : (
+                <>
+                  <View
+                    style={[styles.customSwitchThumb, styles.customSwitchThumbOff]}
+                  />
+                  <Text style={styles.customSwitchLabelOff}>OFF</Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
 
           {/* Feedback Button */}
@@ -946,6 +967,50 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: "#7A6A6A",
     marginTop: 1,
+  },
+  customSwitchTrack: {
+    width: 60,
+    height: 30,
+    borderRadius: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 4,
+    justifyContent: "space-between",
+  },
+  customSwitchTrackOn: {
+    backgroundColor: "#C8201B",
+  },
+  customSwitchTrackOff: {
+    backgroundColor: "#D8D0D0",
+  },
+  customSwitchThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  customSwitchThumbOn: {
+    marginLeft: "auto",
+  },
+  customSwitchThumbOff: {
+    marginRight: "auto",
+  },
+  customSwitchLabelOn: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FFFFFF",
+    marginLeft: 5,
+  },
+  customSwitchLabelOff: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#6E6565",
+    marginRight: 4,
   },
   modePill: {
     backgroundColor: "#FCE8E8",

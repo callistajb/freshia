@@ -19,6 +19,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
 
 export default function ChangePasswordScreen() {
@@ -230,6 +231,7 @@ export default function ChangePasswordScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <BottomNavBar activeTab="profile" />
     </View>
   );
 }
@@ -270,7 +272,7 @@ const styles = StyleSheet.create({
     paddingTop: 26,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   helperIntro: {
     fontSize: 13,

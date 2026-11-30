@@ -117,23 +117,23 @@ export default function ResepScreen() {
             Yuk, olah jadi resep lezat hari ini
           </Text>
 
-          {/* Kartu 1: Olahan Makanan Buah (Ilustrasi di Kiri, Teks di Kanan) */}
+          {/* Kartu 1: Olahan Makanan Buah (Foto Makanan di Kiri, Teks di Kanan) */}
           <TouchableOpacity
             style={styles.categoryCard}
             activeOpacity={0.85}
             onPress={() => handleSelectCategory("makanan")}
           >
             <Image
-              source={require("../../../assets/images/apel makan.png")}
+              source={require("../../../assets/images/recipes/fruit-salad.jpg")}
               style={styles.categoryImageLeft}
-              resizeMode="contain"
+              resizeMode="cover"
             />
             <View style={styles.categoryTextWrapper}>
               <Text style={styles.categoryTitle}>Olahan Makanan Buah</Text>
             </View>
           </TouchableOpacity>
 
-          {/* Kartu 2: Olahan Minuman Buah (Teks di Kiri, Ilustrasi di Kanan) */}
+          {/* Kartu 2: Olahan Minuman Buah (Teks di Kiri, Foto Minuman di Kanan) */}
           <TouchableOpacity
             style={styles.categoryCard}
             activeOpacity={0.85}
@@ -143,9 +143,9 @@ export default function ResepScreen() {
               <Text style={styles.categoryTitle}>Olahan Minuman Buah</Text>
             </View>
             <Image
-              source={require("../../../assets/images/apel makan.png")}
+              source={require("../../../assets/images/recipes/smoothie.jpg")}
               style={styles.categoryImageRight}
-              resizeMode="contain"
+              resizeMode="cover"
             />
           </TouchableOpacity>
         </View>
@@ -270,14 +270,16 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   categoryImageLeft: {
-    width: 105,
-    height: 112,
-    marginRight: 12,
+    width: 108,
+    height: 108,
+    borderRadius: 18,
+    marginRight: 14,
   },
   categoryImageRight: {
-    width: 115,
-    height: 112,
-    marginLeft: 12,
+    width: 108,
+    height: 108,
+    borderRadius: 18,
+    marginLeft: 14,
   },
   categoryTextWrapper: {
     flex: 1,

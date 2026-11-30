@@ -12,12 +12,15 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
+import { getRecipeMenuImage } from "../utils/recipeImages";
 
 interface AnalysisData {
   freshnessPercentage: number;
   salvageValue: string;
   shelfLife: string;
   recipe: string;
+  isOfflinePending?: boolean;
 }
 
 export default function ResultScreen() {
@@ -37,31 +40,46 @@ export default function ResultScreen() {
     params.mode === "Bisnis" ? "Bisnis" : "Pribadi",
   );
   const [imageUri, setImageUri] = useState<string | undefined>(params.imageUri);
-  const [analysis, setAnalysis] = useState<AnalysisData>({
-    freshnessPercentage: 0,
-    salvageValue: "Rp0",
-    shelfLife: "-",
-    recipe: "-",
-  });
-
-  useEffect(() => {
-    // 1. Jika data dikirim langsung lewat params dari Scanner
+  const [analysis, setAnalysis] = useState<AnalysisData>(() => {
     if (params.analysis) {
       try {
         const parsed = JSON.parse(params.analysis);
-        setAnalysis({
+        return {
           freshnessPercentage: Number(parsed.freshnessPercentage ?? 0),
           salvageValue: String(parsed.salvageValue ?? "Rp0"),
           shelfLife: String(parsed.shelfLife ?? "-"),
           recipe: String(parsed.recipe ?? "-"),
-        });
-      } catch (e) {
-        console.warn("Gagal parse params analysis:", e);
+          isOfflinePending: Boolean(parsed.isOfflinePending),
+        };
+      } catch {
+        // fallback di bawah
       }
     }
+    return {
+      freshnessPercentage: 0,
+      salvageValue: "Rp0",
+      shelfLife: "-",
+      recipe: "-",
+    };
+  });
 
-    // 2. Fallback / sinkronisasi foto & detail dari AsyncStorage (@freshia_history)
+  useEffect(() => {
+    // 1 & 2. Sinkronisasi params / fallback AsyncStorage (@freshia_history) secara asinkron
     const loadFromLocalHistory = async () => {
+      if (params.analysis) {
+        try {
+          const parsed = JSON.parse(params.analysis);
+          setAnalysis({
+            freshnessPercentage: Number(parsed.freshnessPercentage ?? 0),
+            salvageValue: String(parsed.salvageValue ?? "Rp0"),
+            shelfLife: String(parsed.shelfLife ?? "-"),
+            recipe: String(parsed.recipe ?? "-"),
+            isOfflinePending: Boolean(parsed.isOfflinePending),
+          });
+        } catch (e) {
+          console.warn("Gagal parse params analysis:", e);
+        }
+      }
       try {
         const stored = await AsyncStorage.getItem("@freshia_history");
         if (!stored) return;
@@ -92,6 +110,9 @@ export default function ResultScreen() {
               ),
               shelfLife: String(matched.result.analysis.shelfLife ?? "-"),
               recipe: String(matched.result.analysis.recipe ?? "-"),
+              isOfflinePending: Boolean(
+                matched.result.analysis.isOfflinePending,
+              ),
             });
           }
         }
@@ -112,8 +133,14 @@ export default function ResultScreen() {
   const percent = Math.min(100, Math.max(0, analysis.freshnessPercentage));
   const isBisnis = mode === "Bisnis";
 
+  const isOfflinePending =
+    Boolean(analysis.isOfflinePending) ||
+    fruitName.toLowerCase().includes("(offline)") ||
+    analysis.salvageValue === "Menunggu Koneksi";
+
   // Deteksi apakah objek yang dipindai bukan buah
   const isNotFruit =
+    !isOfflinePending &&
     percent === 0 &&
     (fruitName.toLowerCase() === "buah" ||
       fruitName.toLowerCase() === "unknown" ||
@@ -121,12 +148,25 @@ export default function ResultScreen() {
       analysis.recipe.toLowerCase().includes("bukan buah") ||
       analysis.recipe.toLowerCase().includes("gagal"));
 
-  const displayFruitName = isNotFruit
-    ? "Bukan Buah (Tidak Terdeteksi)"
-    : fruitName;
+  const displayFruitName = isOfflinePending
+    ? "Menunggu Analisis AI (Offline)"
+    : isNotFruit
+      ? "Bukan Buah (Tidak Terdeteksi)"
+      : fruitName;
 
   // Warna & Label Status Kesegaran Dinamis
-  const getFreshnessMeta = (pct: number, notFruit: boolean) => {
+  const getFreshnessMeta = (
+    pct: number,
+    notFruit: boolean,
+    offlinePending: boolean,
+  ) => {
+    if (offlinePending) {
+      return {
+        label: "Mode Offline",
+        color: "#B86B00",
+        bgTint: "#FFF4E5",
+      };
+    }
     if (notFruit) {
       return {
         label: "Bukan Buah",
@@ -155,7 +195,7 @@ export default function ResultScreen() {
     };
   };
 
-  const freshnessMeta = getFreshnessMeta(percent, isNotFruit);
+  const freshnessMeta = getFreshnessMeta(percent, isNotFruit, isOfflinePending);
 
   // Memecah estimasi harga jual & keuntungan untuk Mode Bisnis
   const parseBusinessValues = (rawSalvage: string) => {
@@ -304,14 +344,22 @@ export default function ResultScreen() {
             <View style={styles.freshnessLeft}>
               <View style={styles.cardHeaderRow}>
                 <MaterialCommunityIcons
-                  name="leaf"
+                  name={isOfflinePending ? "cloud-off-outline" : "leaf"}
                   size={18}
-                  color={isNotFruit ? "#8E8E93" : "#4CD964"}
+                  color={
+                    isOfflinePending
+                      ? "#B86B00"
+                      : isNotFruit
+                        ? "#8E8E93"
+                        : "#4CD964"
+                  }
                 />
                 <Text style={styles.cardTitle}>Rate Kesegaran</Text>
               </View>
 
-              <Text style={styles.bigPercentText}>{percent}%</Text>
+              <Text style={styles.bigPercentText}>
+                {isOfflinePending ? "--%" : `${percent}%`}
+              </Text>
 
               <View
                 style={[
@@ -337,13 +385,41 @@ export default function ResultScreen() {
               <Text
                 style={[styles.circleGaugeText, { color: freshnessMeta.color }]}
               >
-                {percent}%
+                {isOfflinePending ? "--%" : `${percent}%`}
               </Text>
             </View>
           </View>
 
-          {/* Jika Bukan Buah, Tampilkan Banner Peringatan Jelas */}
-          {isNotFruit ? (
+          {/* Jika Offline Pending, Tampilkan Banner Offline Informatif */}
+          {isOfflinePending ? (
+            <View style={[styles.notFruitCard, { backgroundColor: "#FFF4E5", borderColor: "#F5D0A9" }]}>
+              <View style={[styles.notFruitIconCircle, { backgroundColor: "#FFE8CC" }]}>
+                <Ionicons name="cloud-offline-outline" size={32} color="#B86B00" />
+              </View>
+              <Text style={[styles.notFruitTitle, { color: "#B86B00" }]}>
+                Tersimpan di Antrean Offline
+              </Text>
+              <Text style={styles.notFruitDesc}>
+                {analysis.recipe}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <TouchableOpacity
+                  style={styles.retryScanButton}
+                  activeOpacity={0.85}
+                  onPress={() => router.push("/(tabs)/resep")}
+                >
+                  <Text style={styles.retryScanButtonText}>Lihat Resep Offline</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.retryScanButton, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C8201B" }]}
+                  activeOpacity={0.85}
+                  onPress={() => router.back()}
+                >
+                  <Text style={[styles.retryScanButtonText, { color: "#C8201B" }]}>Scan Lagi</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : isNotFruit ? (
             <View style={styles.notFruitCard}>
               <View style={styles.notFruitIconCircle}>
                 <Ionicons name="alert-circle" size={32} color="#C8201B" />
@@ -427,19 +503,11 @@ export default function ResultScreen() {
                       onPress={() => handleOpenRecipeRecommendation(item.title)}
                     >
                       <View style={styles.recipeThumbBox}>
-                        {imageUri ? (
-                          <Image
-                            source={{ uri: imageUri }}
-                            style={styles.recipeThumbImg}
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <MaterialCommunityIcons
-                            name="silverware-fork-knife"
-                            size={24}
-                            color="#9A1B17"
-                          />
-                        )}
+                        <Image
+                          source={getRecipeMenuImage(item.title)}
+                          style={styles.recipeThumbImg}
+                          resizeMode="cover"
+                        />
                       </View>
 
                       <View style={styles.recipeTextCol}>
@@ -464,6 +532,7 @@ export default function ResultScreen() {
           )}
         </ScrollView>
       </View>
+      <BottomNavBar activeTab="scanner" />
     </View>
   );
 }
@@ -511,7 +580,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: 20,
     paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
 
   /* Pill Mode Merah */

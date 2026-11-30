@@ -12,7 +12,9 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
+import { getRecipeMenuImage } from "../utils/recipeImages";
 import { saveRecipe, isRecipeSaved, deleteRecipe } from "../services/firestoreService";
 
 export interface RecipeDetailItem {
@@ -172,19 +174,11 @@ export default function ResepDetailScreen() {
           {/* Kartu Hero Gambar & Judul Resep */}
           <View style={styles.heroCard}>
             <View style={styles.heroImageBox}>
-              {recipe.imageUri ? (
-                <Image
-                  source={{ uri: recipe.imageUri }}
-                  style={styles.heroImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Image
-                  source={require("../../assets/images/apel makan.png")}
-                  style={styles.heroFallback}
-                  resizeMode="contain"
-                />
-              )}
+              <Image
+                source={getRecipeMenuImage(recipe.title)}
+                style={styles.heroImage}
+                resizeMode="cover"
+              />
             </View>
 
             <View style={styles.fruitBadge}>
@@ -291,6 +285,7 @@ export default function ResepDetailScreen() {
           </View>
         </ScrollView>
       </View>
+      <BottomNavBar activeTab="resep" />
     </View>
   );
 }
@@ -336,7 +331,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   heroCard: {
     backgroundColor: "#FFFFFF",

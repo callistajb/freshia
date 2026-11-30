@@ -20,9 +20,8 @@ import {
 } from "react-native";
 
 // --- IMPORT FIREBASE ---
-import { addDoc, collection } from "firebase/firestore";
 import { saveScanResult } from "../../services/firestoreService";
-import { auth, db } from "../../firebaseConfig";
+import { auth } from "../../firebaseConfig";
 
 // --- PENGATURAN MODEL GEMINI ---
 const GEMINI_MODELS: string[] = [
@@ -138,7 +137,9 @@ const callGeminiModel = async (
           },
         ],
         generationConfig: {
-          temperature: 0.1,
+          temperature: 0,
+          topP: 0.01,
+          topK: 1,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
@@ -210,7 +211,7 @@ const callGeminiModel = async (
     detectedFruitName: String(result.detectedFruitName ?? "").trim(),
     freshnessPercentage: Number.isNaN(freshness)
       ? 0
-      : Math.min(100, Math.max(0, Math.round(freshness))),
+      : Math.min(100, Math.max(0, Math.round(freshness / 5) * 5)),
     salvageValue: String(result.salvageValue ?? "-"),
     shelfLife: String(result.shelfLife ?? "-"),
     recipe: String(result.recipe ?? "-"),
@@ -485,10 +486,64 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
       return;
     }
 
+    // Validasi input numerik agar tidak diisi huruf/karakter acak
+    if (selectedMode === "Bisnis") {
+      for (const [labelDim, valDim] of [
+        ["Panjang", panjang],
+        ["Lebar", lebar],
+        ["Tinggi", tinggi],
+      ] as const) {
+        if (valDim.trim() !== "") {
+          const num = Number(valDim);
+          if (Number.isNaN(num) || num <= 0 || num > 1000) {
+            showAlert(
+              "Input Dimensi Tidak Valid",
+              `${labelDim} wadah harus berupa angka positif yang wajar (1 - 1000 cm).`,
+            );
+            return;
+          }
+        }
+      }
+    } else if (selectedMode === "Pribadi") {
+      if (inputTypePribadi === "jumlah" && jumlahBuah.trim() !== "") {
+        const qtyNum = Number(jumlahBuah);
+        if (!Number.isInteger(qtyNum) || qtyNum <= 0 || qtyNum > 500) {
+          showAlert(
+            "Jumlah Buah Tidak Valid",
+            "Masukkan jumlah buah berupa angka bulat positif (1 - 500 buah).",
+          );
+          return;
+        }
+      }
+      if (inputTypePribadi === "berat" && berat.trim() !== "") {
+        const hasValidNumber = /^\d+(\.\d+)?\s*(g|gr|gram|kg|kilogram)?$/i.test(
+          berat.trim(),
+        );
+        if (!hasValidNumber || parseFloat(berat) <= 0) {
+          showAlert(
+            "Berat Buah Tidak Valid",
+            "Masukkan berat buah berupa angka diikuti satuan (contoh: 250g, 500 gram, atau 1.5kg).",
+          );
+          return;
+        }
+      }
+    }
+
     setIsProcessing(true);
 
     try {
       const rawBase64 = capturedPhoto.base64;
+      const imageFingerprint = computeImageFingerprint(rawBase64);
+
+      // Cek Deterministic Cache agar scan gambar yang sama persis selalu konsisten 100%
+      let cachedVisualAnalysis: any = null;
+      try {
+        const cacheRaw = await AsyncStorage.getItem("@freshia_image_cache");
+        const cacheMap = cacheRaw ? JSON.parse(cacheRaw) : {};
+        if (cacheMap && cacheMap[imageFingerprint]) {
+          cachedVisualAnalysis = cacheMap[imageFingerprint];
+        }
+      } catch {}
 
       // A. ROBOFLOW DETECTION
       const apiKey = process.env.EXPO_PUBLIC_ROBOFLOW_API_KEY;
@@ -517,17 +572,53 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
         }
       }
 
-      // B. GEMINI ANALYSIS (dengan 1x retry otomatis jika 503 high demand & fallback cerdas ke Roboflow)
-      let geminiAnalysis = null;
+      // B. GEMINI ANALYSIS (Deterministic Cache + 1x retry + Roboflow fallback + Offline Queue)
+      let geminiAnalysis: any = null;
+      let isOfflineQueued = false;
       try {
-        try {
-          geminiAnalysis = await analyzeWithGemini(rawBase64);
-        } catch (firstErr: any) {
-          if (firstErr?.status === 503 || firstErr?.status === 429) {
-            await new Promise((r) => setTimeout(r, 1200));
+        if (cachedVisualAnalysis) {
+          const basePct = Number(cachedVisualAnalysis.freshnessPercentage ?? 0);
+          let resolvedSalvage = String(cachedVisualAnalysis.salvageValue ?? "Rp15.000");
+          if (selectedMode === "Bisnis" && !resolvedSalvage.includes("|")) {
+            const baseNum = Number(resolvedSalvage.replace(/[^0-9]/g, "")) || 25000;
+            const profitNum = Math.round(baseNum * 0.32);
+            resolvedSalvage = `Rp${baseNum.toLocaleString("id-ID")} | Rp${profitNum.toLocaleString("id-ID")}`;
+          } else if (selectedMode === "Pribadi" && resolvedSalvage.includes("|")) {
+            resolvedSalvage = resolvedSalvage.split("|")[0].trim();
+          }
+          geminiAnalysis = {
+            ...cachedVisualAnalysis,
+            freshnessPercentage: basePct,
+            salvageValue: resolvedSalvage,
+          };
+        } else {
+          const isOfflineNow =
+            Platform.OS === "web" &&
+            typeof navigator !== "undefined" &&
+            navigator.onLine === false;
+          if (isOfflineNow) {
+            throw new Error("OFFLINE_DEVICE");
+          }
+
+          try {
             geminiAnalysis = await analyzeWithGemini(rawBase64);
-          } else {
-            throw firstErr;
+          } catch (firstErr: any) {
+            if (firstErr?.status === 503 || firstErr?.status === 429) {
+              await new Promise((r) => setTimeout(r, 1200));
+              geminiAnalysis = await analyzeWithGemini(rawBase64);
+            } else {
+              throw firstErr;
+            }
+          }
+
+          // Simpan ke Deterministic Cache agar scan foto yang sama persis selalu konsisten 100%
+          if (geminiAnalysis && geminiAnalysis.detectedFruitName?.toLowerCase() !== "bukan buah") {
+            try {
+              const cacheRaw = await AsyncStorage.getItem("@freshia_image_cache");
+              const cacheMap = cacheRaw ? JSON.parse(cacheRaw) : {};
+              cacheMap[imageFingerprint] = geminiAnalysis;
+              await AsyncStorage.setItem("@freshia_image_cache", JSON.stringify(cacheMap));
+            } catch {}
           }
         }
 
@@ -542,12 +633,17 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
           rawClass = "Buah";
         }
       } catch (err: any) {
-        console.warn("Gemini Error (High Demand):", err.message);
+        console.warn("Gemini Error / Offline:", err.message);
         const lowerRoboflow = rawClass.toLowerCase();
         const isUnfreshFromRoboflow =
           lowerRoboflow.includes("unfresh") ||
           lowerRoboflow.includes("rotten") ||
           lowerRoboflow.includes("busuk");
+
+        const isNetworkOffline =
+          err.message === "OFFLINE_DEVICE" ||
+          (Platform.OS === "web" && typeof navigator !== "undefined" && !navigator.onLine) ||
+          /network|failed to fetch|timeout|abort/i.test(String(err?.message || ""));
 
         if (rawClass !== "Buah" && Number(confidenceScore) > 30) {
           const cleanName =
@@ -567,6 +663,19 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
             recipe: isUnfreshFromRoboflow
               ? "Bolu Kukus Buah: Haluskan buah matang untuk campuran adonan kue\nSmoothie Dingin: Blender dengan susu dan es batu"
               : "Salad Buah Segar: Potong dadu dan sajikan dingin\nJus Alami: Blender dengan sedikit madu",
+          };
+        } else if (isNetworkOffline) {
+          // Offline Mode: tetap simpan foto & parameter ke Riwayat Lokal agar tidak hilang
+          isOfflineQueued = true;
+          rawClass = "Menunggu Analisis AI (Offline)";
+          geminiAnalysis = {
+            detectedFruitName: "Menunggu Analisis AI (Offline)",
+            freshnessPercentage: 0,
+            salvageValue: "Menunggu Koneksi",
+            shelfLife: "Simpan sementara di tempat sejuk",
+            recipe:
+              "Perangkat sedang offline. Foto & parameter tetap tersimpan di Riwayat Lokal Anda — silakan hubungkan internet untuk analisis AI penuh atau buka tab Resep offline.",
+            isOfflinePending: true,
           };
         } else {
           showAlert(
@@ -595,12 +704,12 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
         },
       });
 
-      // E. UPLOAD CLOUDINARY (OPSIONAL) & SIMPAN PERMANEN KE FIRESTORE (Base64 fallback)
+      // E. UPLOAD CLOUDINARY (OPSIONAL) & SIMPAN PERMANEN KE FIRESTORE (Lewati jika offline)
       const currentUserId = auth.currentUser?.uid || null;
       const metadataInput =
         selectedMode === "Bisnis" ? { panjang, lebar, tinggi } : { berat, jumlahBuah };
 
-      (async () => {
+      if (!isOfflineQueued) (async () => {
         try {
           let finalImageUrl = capturedPhoto.uri;
           try {
@@ -844,7 +953,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
                   placeholderTextColor="#A0A0A0"
                   keyboardType="numeric"
                   value={panjang}
-                  onChangeText={setPanjang}
+                  maxLength={6}
+                  onChangeText={(t) => setPanjang(t.replace(/[^0-9.]/g, ""))}
                 />
               </View>
 
@@ -856,7 +966,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
                   placeholderTextColor="#A0A0A0"
                   keyboardType="numeric"
                   value={lebar}
-                  onChangeText={setLebar}
+                  maxLength={6}
+                  onChangeText={(t) => setLebar(t.replace(/[^0-9.]/g, ""))}
                 />
               </View>
 
@@ -868,7 +979,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
                   placeholderTextColor="#A0A0A0"
                   keyboardType="numeric"
                   value={tinggi}
-                  onChangeText={setTinggi}
+                  maxLength={6}
+                  onChangeText={(t) => setTinggi(t.replace(/[^0-9.]/g, ""))}
                 />
               </View>
             </View>
@@ -957,7 +1069,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
                     placeholderTextColor="#A0A0A0"
                     keyboardType="numeric"
                     value={jumlahBuah}
-                    onChangeText={setJumlahBuah}
+                    maxLength={4}
+                    onChangeText={(t) => setJumlahBuah(t.replace(/[^0-9]/g, ""))}
                   />
                 </View>
               )}
@@ -993,7 +1106,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
                     placeholder="Atau ketik berat lain (cth: 300 gram)"
                     placeholderTextColor="#A0A0A0"
                     value={berat}
-                    onChangeText={setBerat}
+                    maxLength={15}
+                    onChangeText={(t) => setBerat(t.replace(/[^0-9.gGkKrRaAmMsS\s]/g, ""))}
                   />
                 </View>
               )}

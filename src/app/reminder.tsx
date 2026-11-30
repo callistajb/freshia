@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
 import { auth, db } from "../firebaseConfig";
 
 export interface FruitReminder {
@@ -136,11 +137,14 @@ export default function ReminderScreen() {
           const data = docSnap.data();
           const pct = Number(data.analysis?.freshnessPercentage ?? 0);
           const fruitName = String(data.label || "Buah");
+          const isOfflineItem =
+            Boolean(data.analysis?.isOfflinePending) ||
+            fruitName.toLowerCase().includes("(offline)");
           const isNotFruit =
             pct === 0 &&
             (fruitName.toLowerCase() === "buah" ||
               fruitName.toLowerCase() === "unknown");
-          if (isNotFruit) return null;
+          if (isNotFruit || isOfflineItem) return null;
 
           const scanMs = data.timestamp?.toDate
             ? data.timestamp.toDate().getTime()
@@ -184,9 +188,12 @@ export default function ReminderScreen() {
                 entry.result?.analysis?.freshnessPercentage ?? 0,
               );
               const label = String(entry.result?.label || "Buah").toLowerCase();
+              const isOfflineItem =
+                Boolean(entry.result?.analysis?.isOfflinePending) ||
+                label.includes("(offline)");
               const isNotFruit =
                 pct === 0 && (label === "buah" || label === "unknown");
-              return !isNotFruit;
+              return !isNotFruit && !isOfflineItem;
             })
             .map((entry: any) => {
               const fruitName = String(entry.result?.label || "Buah");
@@ -447,6 +454,7 @@ export default function ReminderScreen() {
           )}
         </ScrollView>
       </View>
+      <BottomNavBar activeTab="home" />
     </View>
   );
 }
@@ -491,7 +499,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
 
   /* Banner Pink Atas */

@@ -14,7 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
+import { getRecipeMenuImage } from "../utils/recipeImages";
 
 export interface RecipeDetailItem {
   id: string;
@@ -221,7 +223,6 @@ export default function ResepListScreen() {
   >({});
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
-  const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
 
   // 1. Muat daftar buah yang pernah di-scan user lalu gabungkan dengan katalog buah lengkap
   const loadFruitsAndHistory = useCallback(async () => {
@@ -446,7 +447,10 @@ Kembalikan respons MURNI dalam format JSON array berisi 3 objek dengan struktur 
     if (selectedFruits.length === 1) {
       const target = selectedFruits[0];
       if (!aiGeneratedByFruit[target.toLowerCase()]) {
-        generateRecipesWithGemini(target);
+        const timer = setTimeout(() => {
+          void generateRecipesWithGemini(target);
+        }, 0);
+        return () => clearTimeout(timer);
       }
     }
   }, [selectedFruits, aiGeneratedByFruit, generateRecipesWithGemini]);
@@ -771,25 +775,11 @@ Kembalikan respons MURNI dalam format JSON array berisi 3 objek dengan struktur 
                     onPress={() => openRecipeDetail(item)}
                   >
                     <View style={styles.recipeThumbBox}>
-                      {item.imageUri && !brokenThumbs[item.id] ? (
-                        <Image
-                          source={{ uri: item.imageUri }}
-                          style={styles.recipeThumbImage}
-                          resizeMode="cover"
-                          onError={() =>
-                            setBrokenThumbs((prev) => ({
-                              ...prev,
-                              [item.id]: true,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <Image
-                          source={require("../../assets/images/apel makan.png")}
-                          style={styles.recipeThumbFallback}
-                          resizeMode="contain"
-                        />
-                      )}
+                      <Image
+                        source={getRecipeMenuImage(item.title, kategori)}
+                        style={styles.recipeThumbImage}
+                        resizeMode="cover"
+                      />
                     </View>
 
                     <View style={styles.recipeInfo}>
@@ -831,6 +821,7 @@ Kembalikan respons MURNI dalam format JSON array berisi 3 objek dengan struktur 
           )}
         </ScrollView>
       </View>
+      <BottomNavBar activeTab="resep" />
     </View>
   );
 }
@@ -873,7 +864,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   emptyCard: {
     backgroundColor: "#FFFFFF",
