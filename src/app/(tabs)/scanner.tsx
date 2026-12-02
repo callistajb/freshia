@@ -19,16 +19,10 @@ import {
   View,
 } from "react-native";
 
-// --- IMPORT FIREBASE ---
+// --- IMPORT FIREBASE & SECURE API CLIENT ---
 import { saveScanResult } from "../../services/firestoreService";
 import { auth } from "../../firebaseConfig";
-
-// --- PENGATURAN MODEL GEMINI ---
-const GEMINI_MODELS: string[] = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
-  process.env.EXPO_PUBLIC_GEMINI_MODEL || "",
-].filter((name, index, list) => Boolean(name) && list.indexOf(name) === index);
+import { authorizedPost } from "../../utils/apiClient";
 
 // Membuat fingerprint deterministik dari konten gambar Base64 agar foto yang sama persis selalu menghasilkan persentase kesegaran yang 100% konsisten
 const computeImageFingerprint = (rawBase64: string): string => {
@@ -78,144 +72,6 @@ const createPersistentThumbnail = async (
   }
 
   return fallbackDataUrl;
-};
-
-const uploadToCloudinary = async (base64String: string) => {
-  const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
-  if (!cloudName || !uploadPreset) {
-    throw new Error("Kredensial Cloudinary belum diatur di .env");
-  }
-
-  const fileData = `data:image/jpeg;base64,${base64String}`;
-  const data = new FormData();
-  data.append("file", fileData);
-  data.append("upload_preset", uploadPreset);
-
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    {
-      method: "POST",
-      body: data,
-    },
-  );
-
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(result.error?.message || "Gagal upload ke Cloudinary");
-  }
-  return result.secure_url;
-};
-
-const callGeminiModel = async (
-  model: string,
-  apiKey: string,
-  prompt: string,
-  base64Image: string,
-) => {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: "image/jpeg", data: base64Image } },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0,
-          topP: 0.01,
-          topK: 1,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              detectedFruitName: { type: "STRING" },
-              freshnessPercentage: { type: "NUMBER" },
-              salvageValue: { type: "STRING" },
-              shelfLife: { type: "STRING" },
-              recipe: { type: "STRING" },
-            },
-            required: [
-              "detectedFruitName",
-              "freshnessPercentage",
-              "salvageValue",
-              "shelfLife",
-              "recipe",
-            ],
-          },
-        },
-      }),
-    });
-  } catch (err: any) {
-    if (err?.name === "AbortError") {
-      const timeoutErr: any = new Error("Waktu tunggu Gemini habis (timeout)");
-      timeoutErr.status = 503;
-      throw timeoutErr;
-    }
-    throw err;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    const error: any = new Error(
-      data?.error?.message || `Gemini mengembalikan error ${response.status}`,
-    );
-    error.status = response.status;
-    throw error;
-  }
-
-  if (data?.promptFeedback?.blockReason) {
-    throw new Error(
-      `Permintaan diblokir oleh Gemini (${data.promptFeedback.blockReason})`,
-    );
-  }
-
-  const parts = data?.candidates?.[0]?.content?.parts;
-  const textResponse = Array.isArray(parts)
-    ? parts
-        .filter((part: any) => typeof part.text === "string" && !part.thought)
-        .map((part: any) => part.text)
-        .join("")
-    : "";
-
-  if (!textResponse) {
-    throw new Error("Gemini tidak mengembalikan jawaban (respons kosong).");
-  }
-
-  const cleanJsonString = textResponse
-    .replace(/```json/g, "")
-    .replace(/```/g, "")
-    .trim();
-  const result = JSON.parse(cleanJsonString);
-
-  const freshness = Number.parseFloat(String(result.freshnessPercentage));
-  return {
-    detectedFruitName: String(result.detectedFruitName ?? "").trim(),
-    freshnessPercentage: Number.isNaN(freshness)
-      ? 0
-      : Math.min(100, Math.max(0, Math.round(freshness / 5) * 5)),
-    salvageValue: String(result.salvageValue ?? "-"),
-    shelfLife: String(result.shelfLife ?? "-"),
-    recipe: String(result.recipe ?? "-"),
-  };
 };
 
 export default function ScannerScreen() {
@@ -416,61 +272,7 @@ export default function ScannerScreen() {
     }
   };
 
-  // Panggil Gemini API dengan analisis visual murni & rubrik penilaian ketat
-  const analyzeWithGemini = async (base64Image: string) => {
-    const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-    if (!GEMINI_API_KEY) {
-      throw new Error("Gemini API Key belum diatur di .env");
-    }
-
-    const detailParameter =
-      selectedMode === "Bisnis"
-        ? `Mode Bisnis (stok komersial/keranjang). Dimensi wadah: Panjang ${panjang || "-"} cm, Lebar ${lebar || "-"} cm, Tinggi ${tinggi || "-"} cm.`
-        : `Mode Pribadi (konsumsi rumah tangga). ${jumlahBuah ? `Jumlah buah: ${jumlahBuah} buah.` : ""} ${berat ? `Estimasi berat buah: ${berat} gram/kg.` : ""} ${!jumlahBuah && !berat ? "Tidak ada info berat/jumlah." : ""}`;
-
-    const prompt = `Kamu adalah ahli agronomi dan botani buah profesional untuk aplikasi Freshia.
-Analisis gambar buah ini secara visual murni dari nol.
-Parameter pengguna: ${detailParameter}
-
-ATURAN PENILAIAN WAJIB:
-1. VALIDASI OBJEK BUKAN BUAH:
-   - Jika foto berisi benda mati, tembok, wajah, layar, teks, atau bukan buah sama sekali: kembalikan "detectedFruitName": "Bukan Buah", "freshnessPercentage": 0, "salvageValue": "Rp0", "shelfLife": "0 hari", dan "recipe": "Tidak ada buah yang terdeteksi dalam gambar.".
-
-2. IDENTIFIKASI NAMA BUAH SPESIFIK (TERMASUK BUAH LANGKA/EKSOTIS):
-   - Amati ciri botani kulit, bentuk, dan tangkai secara teliti.
-   - Buah berkulit keras/berkayu kuning kecokelatan berbentuk bulat dengan bercak alami seperti Bael (Maja / Aegle marmelos) WAJIB dinamai "Buah Bael (Maja)", JANGAN disebut Kedondong atau Jeruk.
-   - Tulis nama buah yang paling tepat dalam Bahasa Indonesia (contoh: "Buah Bael (Maja)", "Pisang", "Apel Merah", "Kedondong", "Sawo", "Srikaya").
-
-3. RUBRIK PENILAIAN KESEGARAN VISUAL KETAT (0 - 100):
-   - 85% - 100% (Sangat Segar): Kulit mulus, warna cerah seragam, tangkai hijau/kokoh, tanpa memar, retak, atau bercak cokelat.
-   - 65% - 84% (Segar / Matang Siap Konsumsi): Buah matang optimal dengan kulit kencang. Pada pisang, hanya boleh ada bintik cokelat sangat kecil terpisah (<10% permukaan kulit) dan tangkai masih kuning/hijau.
-   - 40% - 64% (Menurun / Harus Segera Diolah): Kulit mulai kusam, keriput ringan, bercak cokelat mulai melebar (15% - 30% permukaan), atau ujung tangkai mulai mengering/menghitam. Sisa masa simpan maksimal 1 hari.
-   - 1% - 39% (Tidak Segar / Hampir Busuk / Busuk): Bercak cokelat/hitam sudah melebar dan menyatu (>30% permukaan kulit seperti pisang terlalu matang/busuk), tangkai hitam layu, kulit lembek berair, retak, atau berjamur. Wajib beri skor di bawah 35% dan masa simpan "Hari ini terakhir".
-
-4. KALKULASI EKONOMI & MASA SIMPAN:
-   - "salvageValue": Jika Mode Bisnis, hitung estimasi harga jual wajar & estimasi keuntungan dalam format "Rp25.000 | Rp8.000" berdasarkan dimensi wadah (P x L x T) atau kondisi buah. Jika Mode Pribadi, tulis estimasi nilai ekonomisnya seperti "Rp15.000" (turunkan drastis jika skor < 40%).
-   - "shelfLife": Prediksi sisa hari layak konsumsi (contoh: "4 - 5 hari lagi", "1 hari lagi", atau "Hari ini terakhir").
-   - "recipe": Berikan 2 ide olahan resep zero-waste singkat sesuai jenis buahnya (jika hampir busuk, sarankan olahan matang seperti bolu pisang/smoothie; jika masih segar, sarankan olahan segar) dengan format "Nama Resep 1: deskripsi singkat\nNama Resep 2: deskripsi singkat".
-
-Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backticks.`;
-
-    let lastError: any = null;
-    for (const model of GEMINI_MODELS) {
-      try {
-        return await callGeminiModel(
-          model,
-          GEMINI_API_KEY,
-          prompt,
-          base64Image,
-        );
-      } catch (err: any) {
-        lastError = err;
-        console.log(`Gemini (${model}) gagal: ${err.message}`);
-        if (![400, 404, 429, 500, 503].includes(err.status)) break;
-      }
-    }
-    throw lastError;
-  };
+  // Analisis AI dijalankan aman melalui backend proxy (/api/analyze) tanpa API key di klien
 
   // 2. Proses Analisis AI & Penyimpanan ke AsyncStorage + Cloudinary + Firestore
   const handleAnalyzePhoto = async () => {
@@ -545,45 +347,27 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
         }
       } catch {}
 
-      // A. ROBOFLOW DETECTION
-      const apiKey = process.env.EXPO_PUBLIC_ROBOFLOW_API_KEY;
-      const modelId = process.env.EXPO_PUBLIC_ROBOFLOW_MODEL_ID;
-      const apiUrl = `https://detect.roboflow.com/${modelId}?api_key=${apiKey}`;
-
+      // A & B. ANALISIS AI VIA SECURE SERVER PROXY (/api/analyze) + DETERMINISTIC CACHE + OFFLINE QUEUE
       let rawClass = "Buah";
       let confidenceScore = "0";
-
-      if (apiKey && modelId) {
-        try {
-          const roboResponse = await fetch(apiUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: rawBase64,
-          });
-          const roboData = await roboResponse.json();
-          if (roboData.predictions && roboData.predictions.length > 0) {
-            rawClass = roboData.predictions[0].class;
-            confidenceScore = (
-              roboData.predictions[0].confidence * 100
-            ).toFixed(1);
-          }
-        } catch {
-          rawClass = "Buah";
-        }
-      }
-
-      // B. GEMINI ANALYSIS (Deterministic Cache + 1x retry + Roboflow fallback + Offline Queue)
       let geminiAnalysis: any = null;
       let isOfflineQueued = false;
+
       try {
         if (cachedVisualAnalysis) {
           const basePct = Number(cachedVisualAnalysis.freshnessPercentage ?? 0);
-          let resolvedSalvage = String(cachedVisualAnalysis.salvageValue ?? "Rp15.000");
+          let resolvedSalvage = String(
+            cachedVisualAnalysis.salvageValue ?? "Rp15.000",
+          );
           if (selectedMode === "Bisnis" && !resolvedSalvage.includes("|")) {
-            const baseNum = Number(resolvedSalvage.replace(/[^0-9]/g, "")) || 25000;
+            const baseNum =
+              Number(resolvedSalvage.replace(/[^0-9]/g, "")) || 25000;
             const profitNum = Math.round(baseNum * 0.32);
             resolvedSalvage = `Rp${baseNum.toLocaleString("id-ID")} | Rp${profitNum.toLocaleString("id-ID")}`;
-          } else if (selectedMode === "Pribadi" && resolvedSalvage.includes("|")) {
+          } else if (
+            selectedMode === "Pribadi" &&
+            resolvedSalvage.includes("|")
+          ) {
             resolvedSalvage = resolvedSalvage.split("|")[0].trim();
           }
           geminiAnalysis = {
@@ -600,24 +384,38 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
             throw new Error("OFFLINE_DEVICE");
           }
 
-          try {
-            geminiAnalysis = await analyzeWithGemini(rawBase64);
-          } catch (firstErr: any) {
-            if (firstErr?.status === 503 || firstErr?.status === 429) {
-              await new Promise((r) => setTimeout(r, 1200));
-              geminiAnalysis = await analyzeWithGemini(rawBase64);
-            } else {
-              throw firstErr;
-            }
-          }
+          const proxyRes = await authorizedPost<{
+            detection: string;
+            confidence: string;
+            analysis: any;
+          }>("/api/analyze", {
+            imageBase64: rawBase64,
+            mode: selectedMode,
+            parameters:
+              selectedMode === "Bisnis"
+                ? { panjang, lebar, tinggi }
+                : { berat, jumlahBuah },
+          });
+
+          rawClass = proxyRes.detection || "Buah";
+          confidenceScore = proxyRes.confidence || "0";
+          geminiAnalysis = proxyRes.analysis;
 
           // Simpan ke Deterministic Cache agar scan foto yang sama persis selalu konsisten 100%
-          if (geminiAnalysis && geminiAnalysis.detectedFruitName?.toLowerCase() !== "bukan buah") {
+          if (
+            geminiAnalysis &&
+            geminiAnalysis.detectedFruitName?.toLowerCase() !== "bukan buah"
+          ) {
             try {
-              const cacheRaw = await AsyncStorage.getItem("@freshia_image_cache");
+              const cacheRaw = await AsyncStorage.getItem(
+                "@freshia_image_cache",
+              );
               const cacheMap = cacheRaw ? JSON.parse(cacheRaw) : {};
               cacheMap[imageFingerprint] = geminiAnalysis;
-              await AsyncStorage.setItem("@freshia_image_cache", JSON.stringify(cacheMap));
+              await AsyncStorage.setItem(
+                "@freshia_image_cache",
+                JSON.stringify(cacheMap),
+              );
             } catch {}
           }
         }
@@ -633,38 +431,34 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
           rawClass = "Buah";
         }
       } catch (err: any) {
-        console.warn("Gemini Error / Offline:", err.message);
-        const lowerRoboflow = rawClass.toLowerCase();
-        const isUnfreshFromRoboflow =
-          lowerRoboflow.includes("unfresh") ||
-          lowerRoboflow.includes("rotten") ||
-          lowerRoboflow.includes("busuk");
+        console.warn("Proxy AI Error / Offline:", err.message);
+
+        if (err?.status === 401) {
+          showAlert(
+            "Sesi Berakhir",
+            "Sesi login Anda tidak valid atau berakhir. Silakan login ulang.",
+          );
+          return;
+        }
+
+        if (err?.status === 429) {
+          showAlert(
+            "Terlalu Banyak Permintaan",
+            "Batas pemindaian sementara tercapai. Silakan tunggu beberapa detik lalu coba lagi.",
+          );
+          return;
+        }
 
         const isNetworkOffline =
           err.message === "OFFLINE_DEVICE" ||
-          (Platform.OS === "web" && typeof navigator !== "undefined" && !navigator.onLine) ||
-          /network|failed to fetch|timeout|abort/i.test(String(err?.message || ""));
+          (Platform.OS === "web" &&
+            typeof navigator !== "undefined" &&
+            !navigator.onLine) ||
+          /network|failed to fetch|timeout|abort/i.test(
+            String(err?.message || ""),
+          );
 
-        if (rawClass !== "Buah" && Number(confidenceScore) > 30) {
-          const cleanName =
-            rawClass
-              .replace(/fresh|unfresh|rotten|banana/gi, (m) =>
-                m.toLowerCase() === "banana" ? "Pisang" : "",
-              )
-              .trim() || "Buah";
-          rawClass = cleanName;
-          geminiAnalysis = {
-            detectedFruitName: cleanName,
-            freshnessPercentage: isUnfreshFromRoboflow ? 25 : 80,
-            salvageValue: isUnfreshFromRoboflow ? "Rp5.000" : "Rp15.000",
-            shelfLife: isUnfreshFromRoboflow
-              ? "Hari ini terakhir"
-              : "4 - 5 hari lagi",
-            recipe: isUnfreshFromRoboflow
-              ? "Bolu Kukus Buah: Haluskan buah matang untuk campuran adonan kue\nSmoothie Dingin: Blender dengan susu dan es batu"
-              : "Salad Buah Segar: Potong dadu dan sajikan dingin\nJus Alami: Blender dengan sedikit madu",
-          };
-        } else if (isNetworkOffline) {
+        if (isNetworkOffline) {
           // Offline Mode: tetap simpan foto & parameter ke Riwayat Lokal agar tidak hilang
           isOfflineQueued = true;
           rawClass = "Menunggu Analisis AI (Offline)";
@@ -680,7 +474,8 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
         } else {
           showAlert(
             "Server AI Sedang Sibuk",
-            "Server Gemini sedang mengalami lonjakan trafik (503). Silakan tekan tombol Analisis sekali lagi.",
+            err?.message ||
+              "Server AI sedang mengalami lonjakan trafik. Silakan tekan tombol Analisis sekali lagi.",
           );
           return;
         }
@@ -713,10 +508,16 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
         try {
           let finalImageUrl = capturedPhoto.uri;
           try {
-            finalImageUrl = await uploadToCloudinary(rawBase64);
+            const uploadRes = await authorizedPost<{ url: string }>(
+              "/api/upload",
+              { imageBase64: rawBase64 },
+            );
+            if (uploadRes?.url) {
+              finalImageUrl = uploadRes.url;
+            }
           } catch (cloudErr) {
             console.warn(
-              "Cloudinary dilewati (cek .env), lanjut simpan Base64 ke Firestore:",
+              "Upload Cloudinary via proxy dilewati, lanjut simpan thumbnail lokal:",
               cloudErr,
             );
           }

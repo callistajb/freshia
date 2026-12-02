@@ -12,36 +12,38 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 
+const apiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY;
+if (!apiKey) {
+  throw new Error("EXPO_PUBLIC_FIREBASE_API_KEY atau FIREBASE_WEB_API_KEY harus diatur di environment.");
+}
+
 const firebaseConfig = {
-  apiKey: "AIzaSyBVVirtTqOdBfqf7D_gYizG9UuM2yvvdxA",
-  authDomain: "freshia-5.firebaseapp.com",
-  projectId: "freshia-5",
-  storageBucket: "freshia-5.firebasestorage.app",
-  messagingSenderId: "871076206639",
-  appId: "1:871076206639:web:299fdffd1c7b0447608eda",
-  measurementId: "G-P4WPKLE1LF",
+  apiKey,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || "freshia-5.firebaseapp.com",
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "freshia-5",
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || "freshia-5.firebasestorage.app",
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "871076206639",
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || "1:871076206639:web:299fdffd1c7b0447608eda",
+  measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-P4WPKLE1LF",
 };
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-const TARGET_USER_ID = "cG4Mqsch93dwQpFQyoiQO6m2IzG2";
+const TARGET_USER_ID = process.env.SEED_TARGET_USER_ID || "";
+const SEED_EMAIL = process.env.SEED_TEMP_EMAIL || "seed_temp_freshia@freshia.com";
+const SEED_PASSWORD = process.env.SEED_TEMP_PASSWORD;
+if (!TARGET_USER_ID || !SEED_PASSWORD) {
+  throw new Error("SEED_TARGET_USER_ID dan SEED_TEMP_PASSWORD wajib diatur di environment.");
+}
 
 async function run() {
   let cred;
   try {
-    cred = await createUserWithEmailAndPassword(
-      auth,
-      "seed_temp_freshia@freshia.com",
-      "FreshiaSeed123!",
-    );
+    cred = await createUserWithEmailAndPassword(auth, SEED_EMAIL, SEED_PASSWORD);
   } catch {
-    cred = await signInWithEmailAndPassword(
-      auth,
-      "seed_temp_freshia@freshia.com",
-      "FreshiaSeed123!",
-    );
+    cred = await signInWithEmailAndPassword(auth, SEED_EMAIL, SEED_PASSWORD);
   }
 
   console.log("Seeding saved_recipes, reminders, and app_feedback...");

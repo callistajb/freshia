@@ -21,7 +21,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "single",
+      "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -33,7 +33,12 @@
           "imageWidth": 76
         }
       ],
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "origin": "https://c-callistajb-thig10-mwlvrw6zs1a4lfh1.on.expo.app"
+        }
+      ],
       "expo-font",
       "expo-image",
       "expo-status-bar",

@@ -16,6 +16,11 @@ import {
   calculateDashboardStats,
   type HistoryRecord,
 } from "../src/utils/statsCalculator.ts";
+import {
+  verifyFirebaseRequest,
+  checkRateLimit,
+  parseJsonBody,
+} from "../src/server/authGuard.ts";
 
 console.log("\n==========================================");
 console.log("  FRESHIA COMPREHENSIVE TEST SUITE (W11)  ");
@@ -217,4 +222,44 @@ test("Stats: calculateDashboardStats handles empty history gracefully", () => {
   assert.strictEqual(stats.fresh, 0);
   assert.strictEqual(stats.rotten, 0);
   assert.strictEqual(stats.averageFreshness, 0);
+});
+
+// ----------------------------------------------------
+// 5. TEST GROUP: Backend API Security Guard (Auth, Rate Limit, Payload Size)
+// ----------------------------------------------------
+test("Security: verifyFirebaseRequest rejects missing or malformed Bearer tokens", async () => {
+  const noAuthReq = new Request("https://freshia.test/api/analyze", {
+    method: "POST",
+  });
+  const res1 = await verifyFirebaseRequest(noAuthReq);
+  assert.strictEqual(res1.ok, false);
+  if (!res1.ok) assert.strictEqual(res1.status, 401);
+
+  const badJwtReq = new Request("https://freshia.test/api/analyze", {
+    method: "POST",
+    headers: { Authorization: "Bearer invalid.jwt.token" },
+  });
+  const res2 = await verifyFirebaseRequest(badJwtReq);
+  assert.strictEqual(res2.ok, false);
+  if (!res2.ok) assert.strictEqual(res2.status, 401);
+});
+
+test("Security: checkRateLimit enforces per-UID request threshold", () => {
+  const uid = "rate_test_user_" + Date.now();
+  assert.strictEqual(checkRateLimit(uid, "analyze", 2, 60_000).allowed, true);
+  assert.strictEqual(checkRateLimit(uid, "analyze", 2, 60_000).allowed, true);
+  const blocked = checkRateLimit(uid, "analyze", 2, 60_000);
+  assert.strictEqual(blocked.allowed, false);
+  if (!blocked.allowed) assert.ok(blocked.retryAfterSec >= 1);
+});
+
+test("Security: parseJsonBody rejects oversized payloads with 413", async () => {
+  const bigBody = JSON.stringify({ imageBase64: "a".repeat(200) });
+  const req = new Request("https://freshia.test/api/analyze", {
+    method: "POST",
+    body: bigBody,
+  });
+  const parsed = await parseJsonBody(req, 100);
+  assert.strictEqual(parsed.ok, false);
+  if (!parsed.ok) assert.strictEqual(parsed.status, 413);
 });

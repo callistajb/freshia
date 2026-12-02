@@ -2,29 +2,51 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Profil Pengguna (users)
+    // 1. Profil Pengguna (users) - hanya pemilik akun yang dapat baca/tulis
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // 2. Riwayat Pemindaian Buah AI (scan_history)
+    // 2. Riwayat Pemindaian Buah AI (scan_history) - terisolasi per pemilik (user_id / userId)
     match /scan_history/{scanId} {
-      allow read, write: if request.auth != null;
+      allow read, delete: if request.auth != null
+        && (resource.data.user_id == request.auth.uid || resource.data.userId == request.auth.uid);
+      allow create: if request.auth != null
+        && (request.resource.data.user_id == request.auth.uid || request.resource.data.userId == request.auth.uid);
+      allow update: if request.auth != null
+        && (resource.data.user_id == request.auth.uid || resource.data.userId == request.auth.uid)
+        && (request.resource.data.user_id == request.auth.uid || request.resource.data.userId == request.auth.uid);
     }
 
-    // 3. Resep Favorit Tersimpan (saved_recipes)
+    // 3. Resep Favorit Tersimpan (saved_recipes) - hanya pemilik userId
     match /saved_recipes/{recipeId} {
-      allow read, write: if request.auth != null;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
     }
 
-    // 4. Pengingat Masa Simpan Buah (reminders)
+    // 4. Pengingat Masa Simpan Buah (reminders) - hanya pemilik userId
     match /reminders/{reminderId} {
-      allow read, write: if request.auth != null;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
     }
 
-    // 5. Umpan Balik & Rating Pengguna (app_feedback)
+    // 5. Umpan Balik & Rating Pengguna (app_feedback) - pemilik hanya baca/tulis miliknya sendiri
     match /app_feedback/{feedbackId} {
-      allow read, write: if request.auth != null;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
     }
   }
 }

@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
+import { authorizedPost } from "../utils/apiClient";
 import { getRecipeMenuImage } from "../utils/recipeImages";
 
 export interface RecipeDetailItem {
@@ -30,11 +31,6 @@ export interface RecipeDetailItem {
   steps: string[];
   imageUri?: string;
 }
-
-const GEMINI_MODELS: string[] = [
-  process.env.EXPO_PUBLIC_GEMINI_MODEL || "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
-].filter((name, index, list) => Boolean(name) && list.indexOf(name) === index);
 
 // Daftar katalog buah lengkap agar halaman resep selalu menampilkan semua resep meskipun user belum pernah scan
 const DEFAULT_FRUIT_CATALOG: string[] = [
@@ -328,7 +324,7 @@ export default function ResepListScreen() {
     setSelectedFruits(isAlreadySame ? [] : scannedNames);
   };
 
-  // 2. Fungsi Generate Resep Tambahan lewat Gemini AI untuk buah yang dipilih
+  // 2. Fungsi Generate Resep Tambahan lewat Secure Backend Proxy (/api/recipes)
   const generateRecipesWithGemini = useCallback(
     async (fruitTarget: string) => {
       if (!fruitTarget) return;
@@ -337,107 +333,44 @@ export default function ResepListScreen() {
         (f) => f.name.toLowerCase() === fruitTarget.toLowerCase(),
       );
 
-      const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-      if (!GEMINI_API_KEY) return;
-
       setIsLoadingAI(true);
+      try {
+        const res = await authorizedPost<{ recipes: any[] }>("/api/recipes", {
+          fruitName: fruitTarget,
+          kategori,
+          freshness: matchedStock?.freshness,
+        });
 
-      const kategoriLabel =
-        kategori === "makanan"
-          ? "Olahan Makanan (camilan, kue, sarapan, atau hidangan penutup)"
-          : "Olahan Minuman (jus, smoothie, infused water, atau mocktail sehat)";
-
-      const freshnessContext = matchedStock?.freshness
-        ? `Tingkat kesegaran buah saat di-scan adalah ${matchedStock.freshness}%. Sesuaikan teknik pengolahannya dengan kondisi kesegaran tersebut.`
-        : "";
-
-      const prompt = `Buatkan 3 ide resep ${kategoriLabel} berbahan utama buah "${fruitTarget}" dalam Bahasa Indonesia yang praktis, lezat, dan mendukung konsep zero-waste.
-${freshnessContext}
-Kembalikan respons MURNI dalam format JSON array berisi 3 objek dengan struktur berikut:
-[
-  {
-    "title": "Nama Resep",
-    "subtitle": "Deskripsi singkat 1 kalimat menarik",
-    "prepTime": "contoh: 15 Menit",
-    "difficulty": "Mudah / Sedang",
-    "calories": "contoh: 185 kkal",
-    "ingredients": ["bahan 1 dengan takaran", "bahan 2 dengan takaran"],
-    "steps": ["langkah 1", "langkah 2", "langkah 3"]
-  }
-]`;
-
-      for (const model of GEMINI_MODELS) {
-        try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": GEMINI_API_KEY,
-              },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                  temperature: 0.2,
-                  responseMimeType: "application/json",
-                },
-              }),
-            },
+        const parsedList = res?.recipes;
+        if (Array.isArray(parsedList) && parsedList.length > 0) {
+          const formatted: RecipeDetailItem[] = parsedList.map(
+            (item: any, idx: number) => ({
+              id: `ai-${kategori}-${fruitTarget}-${idx}-${Date.now()}`,
+              title: String(item.title || `Olahan ${fruitTarget}`),
+              subtitle: String(
+                item.subtitle || "Resep sehat zero-waste dari Freshia",
+              ),
+              fruitName: fruitTarget,
+              prepTime: String(item.prepTime || "15 Menit"),
+              difficulty: String(item.difficulty || "Mudah"),
+              calories: String(item.calories || "180 kkal"),
+              ingredients: Array.isArray(item.ingredients)
+                ? item.ingredients.map(String)
+                : [],
+              steps: Array.isArray(item.steps) ? item.steps.map(String) : [],
+              imageUri: matchedStock?.imageUri,
+            }),
           );
-
-          const data = await response.json();
-          if (!response.ok) continue;
-
-          const parts = data?.candidates?.[0]?.content?.parts;
-          const textResponse = Array.isArray(parts)
-            ? parts
-                .filter(
-                  (part: any) => typeof part.text === "string" && !part.thought,
-                )
-                .map((part: any) => part.text)
-                .join("")
-            : "";
-
-          if (textResponse) {
-            const cleanJson = textResponse
-              .replace(/```json/g, "")
-              .replace(/```/g, "")
-              .trim();
-            const parsedList = JSON.parse(cleanJson);
-            if (Array.isArray(parsedList) && parsedList.length > 0) {
-              const formatted: RecipeDetailItem[] = parsedList.map(
-                (item: any, idx: number) => ({
-                  id: `ai-${kategori}-${fruitTarget}-${idx}-${Date.now()}`,
-                  title: String(item.title || `Olahan ${fruitTarget}`),
-                  subtitle: String(
-                    item.subtitle || "Resep sehat zero-waste dari Freshia",
-                  ),
-                  fruitName: fruitTarget,
-                  prepTime: String(item.prepTime || "15 Menit"),
-                  difficulty: String(item.difficulty || "Mudah"),
-                  calories: String(item.calories || "180 kkal"),
-                  ingredients: Array.isArray(item.ingredients)
-                    ? item.ingredients.map(String)
-                    : [],
-                  steps: Array.isArray(item.steps)
-                    ? item.steps.map(String)
-                    : [],
-                  imageUri: matchedStock?.imageUri,
-                }),
-              );
-              setAiGeneratedByFruit((prev) => ({
-                ...prev,
-                [fruitTarget.toLowerCase()]: formatted,
-              }));
-              break;
-            }
-          }
-        } catch (err: any) {
-          console.warn(`Kesalahan jaringan pada ${model}:`, err?.message);
+          setAiGeneratedByFruit((prev) => ({
+            ...prev,
+            [fruitTarget.toLowerCase()]: formatted,
+          }));
         }
+      } catch (err: any) {
+        console.warn("Resep AI proxy dilewati (mode offline/fallback):", err?.message);
+      } finally {
+        setIsLoadingAI(false);
       }
-      setIsLoadingAI(false);
     },
     [kategori, allAvailableFruits],
   );
