@@ -1,21 +1,26 @@
+import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
+import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
+import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
 import { Ionicons } from "@expo/vector-icons";
+import { useFonts } from "expo-font";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { auth } from "../firebaseConfig";
 
@@ -27,6 +32,20 @@ export default function ForgotPasswordScreen() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+  });
+
+  if (fontError) {
+    throw fontError;
+  }
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   const handleResetPassword = async () => {
     const cleanEmail = email.trim();
@@ -68,8 +87,8 @@ export default function ForgotPasswordScreen() {
 
   return (
     <LinearGradient
-      colors={["#E0211A", "#7E0907", "#160202"]}
-      locations={[0, 0.45, 1]}
+      colors={["#FF2E2E", "#8B0B08", "#1E0505"]}
+      locations={[0, 0.4, 1]}
       style={styles.container}
     >
       <StatusBar style="light" />
@@ -81,17 +100,14 @@ export default function ForgotPasswordScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Tombol Kembali */}
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.backButton}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-
-          {/* Logo Freshia */}
-          <View style={styles.logoContainer}>
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.backButton}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
             <Image
               source={require("../../assets/images/freshia-logo.png")}
               style={styles.logo}
@@ -172,42 +188,50 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 28,
-    paddingTop: 56,
+    paddingTop: 70,
     paddingBottom: 36,
     justifyContent: "space-between",
   },
+  header: {
+    alignItems: "center",
+    marginBottom: 40,
+  },
   backButton: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    zIndex: 1,
     width: 40,
     height: 40,
     justifyContent: "center",
   },
-  logoContainer: {
-    alignItems: "center",
-    marginTop: 8,
-    marginBottom: 32,
-  },
   logo: {
-    width: 170,
-    height: 60,
+    width: 200,
+    height: 200,
   },
   formContainer: {
     width: "100%",
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
+    fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
-    marginBottom: 8,
+    marginBottom: 20,
+    top: -20,
   },
   subtitle: {
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     color: "#E0D6D6",
     lineHeight: 20,
     marginBottom: 24,
+    top: -30,
   },
   label: {
     fontSize: 13,
     fontWeight: "500",
+    fontFamily: "Poppins_500Medium",
     color: "#FFFFFF",
     marginBottom: 8,
   },
@@ -222,7 +246,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     paddingRight: 10,
   },
@@ -244,11 +269,12 @@ const styles = StyleSheet.create({
   statusText: {
     color: "#FFFFFF",
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 18,
   },
   button: {
-    backgroundColor: "#C8201B",
-    height: 52,
+    backgroundColor: "#CD2525",
+    height: 50,
     borderRadius: 26,
     justifyContent: "center",
     alignItems: "center",
@@ -256,8 +282,9 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
   },
   footer: {
     flexDirection: "row",
@@ -268,10 +295,12 @@ const styles = StyleSheet.create({
   footerText: {
     color: "#D1C7C7",
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
   },
   footerLink: {
-    color: "#E0211A",
+    color: "#FF2E2E",
     fontSize: 13,
     fontWeight: "700",
+    fontFamily: "Poppins_400Regular",
   },
 });

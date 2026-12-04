@@ -1,4 +1,9 @@
+import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
+import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
+import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
 import { Ionicons } from "@expo/vector-icons";
+import { useFonts } from "expo-font";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -24,6 +29,20 @@ export default function SignUpStepOneScreen() {
 
   const router = useRouter();
   const { handleGoogleSignIn, googleLoading, disabled } = useGoogleAuth();
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+  });
+
+  if (fontError) {
+    throw fontError;
+  }
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   const showNotification = (title: string, message: string) => {
     if (Platform.OS === "web") {
@@ -79,8 +98,8 @@ export default function SignUpStepOneScreen() {
 
   return (
     <LinearGradient
-      colors={["#E0211A", "#7E0907", "#160202"]}
-      locations={[0, 0.45, 1]}
+      colors={["#FF2E2E", "#8B0B08", "#1E0505"]}
+      locations={[0, 0.4, 1]}
       style={styles.container}
     >
       <StatusBar style="light" />
@@ -202,8 +221,8 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   logo: {
-    width: 170,
-    height: 60,
+    width: 200,
+    height: 200,
   },
   formContainer: {
     width: "100%",
@@ -211,12 +230,14 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 28,
     fontWeight: "700",
+    fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
     marginBottom: 24,
   },
   label: {
     fontSize: 13,
     fontWeight: "500",
+    fontFamily: "Poppins_500Medium",
     color: "#FFFFFF",
     marginBottom: 8,
   },
@@ -231,13 +252,14 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     paddingRight: 10,
   },
   loginButton: {
-    backgroundColor: "#C8201B",
-    height: 52,
+    backgroundColor: "#CD2525",
+    height: 50,
     borderRadius: 26,
     justifyContent: "center",
     alignItems: "center",
@@ -245,8 +267,9 @@ const styles = StyleSheet.create({
   },
   loginButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
   },
   dividerContainer: {
     flexDirection: "row",
@@ -261,6 +284,7 @@ const styles = StyleSheet.create({
   dividerText: {
     color: "#D1C7C7",
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     marginHorizontal: 12,
   },
   googleButton: {
@@ -280,6 +304,7 @@ const styles = StyleSheet.create({
     color: "#1C1C1E",
     fontSize: 16,
     fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
   },
   footer: {
     flexDirection: "row",
@@ -290,10 +315,12 @@ const styles = StyleSheet.create({
   footerText: {
     color: "#D1C7C7",
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
   },
   footerLink: {
-    color: "#E0211A",
+    color: "#FF2E2E",
     fontSize: 13,
     fontWeight: "700",
+    fontFamily: "Poppins_400Regular",
   },
 });
