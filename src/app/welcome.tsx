@@ -1,3 +1,8 @@
+import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
+import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
+import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
+import { useFonts } from "expo-font";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -15,14 +20,35 @@ const { width, height } = Dimensions.get("window");
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+  });
+
+  if (fontError) {
+    throw fontError;
+  }
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <LinearGradient
-      colors={["#E0211A", "#8B0B08", "#1C0303"]}
-      locations={[0, 0.55, 1]}
+      colors={["#FF2E2E", "#8B0B08", "#1E0505"]}
+      locations={[0, 0.4, 1]}
       style={styles.container}
     >
       <StatusBar style="light" />
+
+      {/* Ornamen Daun Kiri Bawah */}
+      <Image
+        source={require("../../assets/images/daun.png")}
+        style={styles.leafLowerLeft}
+        resizeMode="contain"
+      />
 
       {/* Ornamen Daun Kiri Atas */}
       <Image
@@ -43,19 +69,17 @@ export default function WelcomeScreen() {
         <Image
           source={require("../../assets/images/mascot.png")}
           style={styles.mascotImage}
-          resizeMode="contain"
+          resizeMode="stretch"
         />
-      </View>
-
-      {/* Konten Bawah (Logo, Tagline & Tombol) */}
-      <View style={styles.bottomSection}>
-        {/* Logo Freshia */}
         <Image
           source={require("../../assets/images/freshia-logo.png")}
           style={styles.logo}
           resizeMode="contain"
         />
+      </View>
 
+      {/* Konten Bawah (Tagline & Tombol) */}
+      <View style={styles.bottomSection}>
         <Text style={styles.title}>Know Your Fruit Better</Text>
         <Text style={styles.subtitle}>
           Kenali tingkat kesegarannya dalam sekali cek.
@@ -92,59 +116,72 @@ const styles = StyleSheet.create({
     backgroundColor: "#1C0303",
     ...(Platform.OS === "web" && {
       // Mengatasi sisa putih pas di-inspect web agar ikut gelap menyatu
-      minHeight: ("100vh" as any),
+      minHeight: "100vh" as any,
     }),
+  },
+  leafLowerLeft: {
+    position: "absolute",
+    top: height * 0.35,
+    left: -10,
+    width: 160,
+    height: 160,
+    opacity: 0.9,
   },
   leafTopLeft: {
     position: "absolute",
-    top: -10,
-    left: -20,
-    width: 170,
-    height: 170,
+    top: 40,
+    left: -10,
+    width: 311,
+    height: 311,
     opacity: 0.9,
   },
   leafMidRight: {
     position: "absolute",
-    top: height * 0.28,
-    right: -25,
-    width: 130,
-    height: 130,
+    top: height * 0.15,
+    right: -8,
+    width: 180,
+    height: 180,
     opacity: 0.9,
+    transform: [{ scaleX: -1 }],
   },
   mascotContainer: {
     flex: 1,
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingTop: 50,
+    position: "relative",
   },
   mascotImage: {
-    width: width * 0.85,
-    height: height * 0.45,
+    position: "absolute",
+    right: -18,
+    bottom: 30,
+    width: width * 0.8,
+    height: height * 0.37,
   },
   bottomSection: {
-    paddingHorizontal: 28,
-    paddingBottom: 48,
-    paddingTop: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 36,
   },
   logo: {
-    width: 120,
-    height: 45,
-    marginBottom: 8,
+    position: "absolute",
+    left: 5,
+    bottom: 10,
+    width: 150,
+    height: 150,
   },
   title: {
-    fontSize: 22,
-    fontWeight: "700",
+    fontSize: 24,
+    left: 5,
+    fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
-    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
+    left: 5,
+    fontFamily: "Poppins_400Regular",
     color: "#E0D6D6",
-    marginBottom: 28,
+    marginBottom: 22,
   },
   signUpButton: {
-    backgroundColor: "#C8201B",
-    height: 52,
+    backgroundColor: "#CD2525",
+    height: 55,
     borderRadius: 26,
     justifyContent: "center",
     alignItems: "center",
@@ -153,11 +190,11 @@ const styles = StyleSheet.create({
   signUpButtonText: {
     color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
   },
   loginOutlineButton: {
     backgroundColor: "rgba(255, 255, 255, 0.05)",
-    height: 52,
+    height: 55,
     borderRadius: 26,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.35)",
@@ -167,6 +204,6 @@ const styles = StyleSheet.create({
   loginOutlineButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
-    fontWeight: "500",
+    fontFamily: "Poppins_500Medium",
   },
 });
