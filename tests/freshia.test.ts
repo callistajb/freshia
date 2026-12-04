@@ -21,6 +21,7 @@ import {
   checkRateLimit,
   parseJsonBody,
 } from "../src/server/authGuard.ts";
+import { evaluateFruitLifecycle } from "../src/utils/fruitLifecycle.ts";
 
 console.log("\n==========================================");
 console.log("  FRESHIA COMPREHENSIVE TEST SUITE (W11)  ");
@@ -262,4 +263,44 @@ test("Security: parseJsonBody rejects oversized payloads with 413", async () => 
   const parsed = await parseJsonBody(req, 100);
   assert.strictEqual(parsed.ok, false);
   if (!parsed.ok) assert.strictEqual(parsed.status, 413);
+});
+
+// ----------------------------------------------------
+// 6. TEST GROUP: Dynamic Fruit Lifecycle (Unripe -> Ripe -> Overripe -> Spoiled)
+// ----------------------------------------------------
+test("Lifecycle: transitions dynamically from unripe -> ripe -> overripe -> spoiled with auto-updating recipes", () => {
+  const now = Date.now();
+  const base = {
+    fruitName: "Pisang",
+    freshnessPercentage: 90,
+    ripenessStage: "unripe",
+    daysToRipe: 2,
+    daysToSpoil: 6,
+    scanTimestampMs: now,
+  };
+
+  // Hari 0: Masih mentah -> countdown menuju matang + resep buah mentah
+  const day0 = evaluateFruitLifecycle({ ...base, simulatedExtraDays: 0 });
+  assert.strictEqual(day0.stage, "unripe");
+  assert.ok(day0.countdownText.includes("Matang dalam 2 hari"));
+  assert.ok(day0.recipes[0].tag.includes("Mentah"));
+
+  // Hari +2: Sudah matang optimal -> countdown sisa layak makan + resep segar
+  const day2 = evaluateFruitLifecycle({ ...base, simulatedExtraDays: 2 });
+  assert.strictEqual(day2.stage, "ripe");
+  assert.ok(day2.countdownText.includes("Layak makan 4 hari"));
+  assert.ok(day2.recipes[0].tag.includes("Matang"));
+
+  // Hari +5: Hampir busuk -> sisa 1 hari + resep penyelamatan zero-waste
+  const day5 = evaluateFruitLifecycle({ ...base, simulatedExtraDays: 5 });
+  assert.strictEqual(day5.stage, "overripe");
+  assert.ok(day5.countdownText.includes("Hari ini terakhir"));
+  assert.ok(day5.recipes[0].tag.includes("Zero-Waste"));
+
+  // Hari +7: Melewati masa layak makan -> Eco-Action (Eco-Enzyme & Kompos)
+  const day7 = evaluateFruitLifecycle({ ...base, simulatedExtraDays: 7 });
+  assert.strictEqual(day7.stage, "spoiled");
+  assert.strictEqual(day7.isExpired, true);
+  assert.ok(day7.countdownText.includes("Lewat masa layak makan"));
+  assert.strictEqual(day7.recipes[0].isEcoAction, true);
 });

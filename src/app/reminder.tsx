@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { auth, db } from "../firebaseConfig";
+import { evaluateFruitLifecycle } from "../utils/fruitLifecycle";
 
 export interface FruitReminder {
   id: string;
@@ -27,42 +28,41 @@ export interface FruitReminder {
   analysis?: any;
 }
 
-// Menghitung sisa hari secara dinamis dari tanggal scan hingga hari ini
+// Menghitung fase & sisa hari secara dinamis dari tanggal scan (Mentah -> Matang -> Busuk/Eco-Action)
 const calculateDynamicShelfLife = (
   rawShelfLife: string,
   scanDateMs: number,
-): { label: string; remainingDays: number } => {
-  const match = String(rawShelfLife || "").match(/(\d+)/);
-  if (!match) {
-    return { label: rawShelfLife || "Segera konsumsi", remainingDays: 1 };
+  fruitName = "Buah",
+  analysis?: any,
+): { label: string; remainingDays: number; stageTip?: string } => {
+  const lc = evaluateFruitLifecycle({
+    fruitName,
+    freshnessPercentage: Number(analysis?.freshnessPercentage ?? 70),
+    rawShelfLife,
+    ripenessStage: analysis?.ripenessStage,
+    daysToRipe: analysis?.daysToRipe,
+    daysToSpoil: analysis?.daysToSpoil,
+    scanTimestampMs: scanDateMs,
+  });
+
+  if (lc.isExpired) {
+    return {
+      label: lc.countdownText,
+      remainingDays: 0,
+      stageTip: "Jangan dikonsumsi — olah jadi Eco-Enzyme (3:1:10) atau Pupuk Kompos!",
+    };
   }
-
-  const initialDays = parseInt(match[1], 10);
-  const now = new Date();
-  const scanDate = new Date(scanDateMs);
-
-  // Hitung selisih hari kalender (00:00)
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  ).getTime();
-  const startOfScanDay = new Date(
-    scanDate.getFullYear(),
-    scanDate.getMonth(),
-    scanDate.getDate(),
-  ).getTime();
-
-  const elapsedDays = Math.max(
-    0,
-    Math.floor((startOfToday - startOfScanDay) / (1000 * 60 * 60 * 24)),
-  );
-  const remaining = Math.max(0, initialDays - elapsedDays);
-
-  if (remaining === 0) {
-    return { label: "Hari ini terakhir", remainingDays: 0 };
+  if (lc.stage === "unripe") {
+    return {
+      label: lc.countdownText,
+      remainingDays: lc.daysToRipeRemaining,
+      stageTip: "Simpan di suhu ruang dalam kantong kertas agar matang merata",
+    };
   }
-  return { label: `${remaining} hari lagi`, remainingDays: remaining };
+  return {
+    label: lc.countdownText,
+    remainingDays: lc.daysToSpoilRemaining,
+  };
 };
 
 // Tips penyimpanan otomatis sesuai jenis buah
@@ -150,9 +150,11 @@ export default function ReminderScreen() {
             ? data.timestamp.toDate().getTime()
             : Date.now();
           const rawShelf = String(data.analysis?.shelfLife || "3 hari");
-          const { label, remainingDays } = calculateDynamicShelfLife(
+          const { label, remainingDays, stageTip } = calculateDynamicShelfLife(
             rawShelf,
             scanMs,
+            fruitName,
+            data.analysis,
           );
 
           return {
@@ -160,7 +162,7 @@ export default function ReminderScreen() {
             name: fruitName,
             daysLeft: label,
             remainingDaysNum: remainingDays,
-            storageTip: getStorageTipByFruit(fruitName),
+            storageTip: stageTip || getStorageTipByFruit(fruitName),
             imageUri: data.imageUrl || undefined,
             mode: data.mode,
             analysis: data.analysis,
@@ -201,9 +203,11 @@ export default function ReminderScreen() {
                 entry.result?.analysis?.shelfLife || "3 hari",
               );
               const scanTimestamp = Number(entry.id) || Date.now();
-              const { label, remainingDays } = calculateDynamicShelfLife(
+              const { label, remainingDays, stageTip } = calculateDynamicShelfLife(
                 rawShelf,
                 scanTimestamp,
+                fruitName,
+                entry.result?.analysis,
               );
 
               const cloudUrl = entry.firestoreId
@@ -219,7 +223,7 @@ export default function ReminderScreen() {
                 name: fruitName,
                 daysLeft: label,
                 remainingDaysNum: remainingDays,
-                storageTip: getStorageTipByFruit(fruitName),
+                storageTip: stageTip || getStorageTipByFruit(fruitName),
                 imageUri: resolvedUri,
                 mode: entry.mode,
                 analysis: entry.result?.analysis,

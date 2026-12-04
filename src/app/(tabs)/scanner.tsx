@@ -104,6 +104,66 @@ export default function ScannerScreen() {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // State Estimasi Skala Otomatis oleh AI (jumlah, berat, & dimensi wadah; tetap bisa diedit user)
+  const [isEstimatingScale, setIsEstimatingScale] = useState(false);
+  const [isManualScaleEdited, setIsManualScaleEdited] = useState(false);
+  const manualEditedRef = useRef(false);
+  const [aiScaleEstimate, setAiScaleEstimate] = useState<{
+    estimatedCount: number;
+    formattedWeight: string;
+    dimensionsCm: { panjang: number; lebar: number; tinggi: number };
+    scaleSummary: string;
+  } | null>(null);
+
+  const applyAiScaleValues = (est: {
+    estimatedCount: number;
+    formattedWeight: string;
+    dimensionsCm: { panjang: number; lebar: number; tinggi: number };
+  }) => {
+    if (est.estimatedCount > 0) setJumlahBuah(String(est.estimatedCount));
+    if (est.formattedWeight) setBerat(est.formattedWeight);
+    if (est.dimensionsCm.panjang > 0) setPanjang(String(est.dimensionsCm.panjang));
+    if (est.dimensionsCm.lebar > 0) setLebar(String(est.dimensionsCm.lebar));
+    if (est.dimensionsCm.tinggi > 0) setTinggi(String(est.dimensionsCm.tinggi));
+    manualEditedRef.current = false;
+    setIsManualScaleEdited(false);
+  };
+
+  const runAiScaleEstimation = async (rawBase64: string) => {
+    if (
+      Platform.OS === "web" &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false
+    ) {
+      return;
+    }
+    setIsEstimatingScale(true);
+    setAiScaleEstimate(null);
+    manualEditedRef.current = false;
+    setIsManualScaleEdited(false);
+    try {
+      const res = await authorizedPost<{
+        isFruit: boolean;
+        estimatedCount: number;
+        formattedWeight: string;
+        dimensionsCm: { panjang: number; lebar: number; tinggi: number };
+        scaleSummary: string;
+      }>("/api/estimate-scale", { imageBase64: rawBase64 }, 10000);
+
+      if (res?.isFruit) {
+        setAiScaleEstimate(res);
+        // Isi otomatis HANYA jika user belum mulai mengetik manual
+        if (!manualEditedRef.current) {
+          applyAiScaleValues(res);
+        }
+      }
+    } catch {
+      // Abaikan diam-diam jika offline / sibuk — user tetap bebas input manual
+    } finally {
+      setIsEstimatingScale(false);
+    }
+  };
+
   // Sinkronisasi Mode Scan Default dari halaman Profile (@freshia_default_mode)
   useFocusEffect(
     useCallback(() => {
@@ -165,6 +225,7 @@ export default function ScannerScreen() {
         uri: persistentUri,
         base64: rawBase64,
       });
+      void runAiScaleEstimation(rawBase64);
     } catch (err: any) {
       console.error("Capture Error:", err);
       showAlert(
@@ -204,6 +265,7 @@ export default function ScannerScreen() {
             uri: persistentUri,
             base64: rawBase64,
           });
+          void runAiScaleEstimation(rawBase64);
         }
       }
     } catch (err) {
@@ -222,6 +284,10 @@ export default function ScannerScreen() {
     setBerat("");
     setJumlahBuah("");
     setInputTypePribadi("jumlah");
+    setAiScaleEstimate(null);
+    setIsEstimatingScale(false);
+    setIsManualScaleEdited(false);
+    manualEditedRef.current = false;
   };
 
   // Simpan ke history lokal (AsyncStorage)
@@ -492,9 +558,11 @@ export default function ScannerScreen() {
       router.push({
         pathname: "/result",
         params: {
+          id: entryId,
           detection: rawClass,
           mode: selectedMode,
           imageUri: capturedPhoto.uri,
+          scanTimestamp: entryId,
           analysis: JSON.stringify(geminiAnalysis),
         },
       });
@@ -743,6 +811,43 @@ export default function ScannerScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* Banner Status Auto-Estimasi Skala AI (Bisa Diedit Manual) */}
+          {capturedPhoto && selectedMode && (isEstimatingScale || aiScaleEstimate) && (
+            <View style={styles.aiScaleBanner}>
+              {isEstimatingScale ? (
+                <View style={styles.aiScaleRow}>
+                  <ActivityIndicator size="small" color="#9A1B17" />
+                  <Text style={styles.aiScaleText}>
+                    AI sedang membaca skala, jumlah & berat buah...
+                  </Text>
+                </View>
+              ) : aiScaleEstimate ? (
+                <View style={styles.aiScaleRowBetween}>
+                  <View style={styles.aiScaleRow}>
+                    <MaterialCommunityIcons
+                      name={isManualScaleEdited ? "pencil-outline" : "auto-fix"}
+                      size={15}
+                      color="#9A1B17"
+                    />
+                    <Text style={styles.aiScaleText}>
+                      {isManualScaleEdited
+                        ? "Skala disesuaikan manual"
+                        : `${aiScaleEstimate.scaleSummary} (bisa diedit)`}
+                    </Text>
+                  </View>
+                  {isManualScaleEdited && (
+                    <TouchableOpacity
+                      onPress={() => applyAiScaleValues(aiScaleEstimate)}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={styles.aiScaleResetText}>Pakai AI</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : null}
+            </View>
+          )}
+
           {/* Input Dinamis Berdasarkan Mode Sesuai Figma */}
           {selectedMode === "Bisnis" && (
             <View style={styles.dimensionRow}>
@@ -755,7 +860,11 @@ export default function ScannerScreen() {
                   keyboardType="numeric"
                   value={panjang}
                   maxLength={6}
-                  onChangeText={(t) => setPanjang(t.replace(/[^0-9.]/g, ""))}
+                  onChangeText={(t) => {
+                    manualEditedRef.current = true;
+                    setIsManualScaleEdited(true);
+                    setPanjang(t.replace(/[^0-9.]/g, ""));
+                  }}
                 />
               </View>
 
@@ -768,7 +877,11 @@ export default function ScannerScreen() {
                   keyboardType="numeric"
                   value={lebar}
                   maxLength={6}
-                  onChangeText={(t) => setLebar(t.replace(/[^0-9.]/g, ""))}
+                  onChangeText={(t) => {
+                    manualEditedRef.current = true;
+                    setIsManualScaleEdited(true);
+                    setLebar(t.replace(/[^0-9.]/g, ""));
+                  }}
                 />
               </View>
 
@@ -781,7 +894,11 @@ export default function ScannerScreen() {
                   keyboardType="numeric"
                   value={tinggi}
                   maxLength={6}
-                  onChangeText={(t) => setTinggi(t.replace(/[^0-9.]/g, ""))}
+                  onChangeText={(t) => {
+                    manualEditedRef.current = true;
+                    setIsManualScaleEdited(true);
+                    setTinggi(t.replace(/[^0-9.]/g, ""));
+                  }}
                 />
               </View>
             </View>
@@ -850,7 +967,11 @@ export default function ScannerScreen() {
                           styles.quantityChip,
                           jumlahBuah === qty && styles.quantityChipActive,
                         ]}
-                        onPress={() => setJumlahBuah(jumlahBuah === qty ? "" : qty)}
+                        onPress={() => {
+                          manualEditedRef.current = true;
+                          setIsManualScaleEdited(true);
+                          setJumlahBuah(jumlahBuah === qty ? "" : qty);
+                        }}
                         activeOpacity={0.8}
                       >
                         <Text
@@ -871,7 +992,11 @@ export default function ScannerScreen() {
                     keyboardType="numeric"
                     value={jumlahBuah}
                     maxLength={4}
-                    onChangeText={(t) => setJumlahBuah(t.replace(/[^0-9]/g, ""))}
+                    onChangeText={(t) => {
+                      manualEditedRef.current = true;
+                      setIsManualScaleEdited(true);
+                      setJumlahBuah(t.replace(/[^0-9]/g, ""));
+                    }}
                   />
                 </View>
               )}
@@ -888,7 +1013,11 @@ export default function ScannerScreen() {
                           styles.quantityChip,
                           berat === w && styles.quantityChipActive,
                         ]}
-                        onPress={() => setBerat(berat === w ? "" : w)}
+                        onPress={() => {
+                          manualEditedRef.current = true;
+                          setIsManualScaleEdited(true);
+                          setBerat(berat === w ? "" : w);
+                        }}
                         activeOpacity={0.8}
                       >
                         <Text
@@ -908,7 +1037,11 @@ export default function ScannerScreen() {
                     placeholderTextColor="#A0A0A0"
                     value={berat}
                     maxLength={15}
-                    onChangeText={(t) => setBerat(t.replace(/[^0-9.gGkKrRaAmMsS\s]/g, ""))}
+                    onChangeText={(t) => {
+                      manualEditedRef.current = true;
+                      setIsManualScaleEdited(true);
+                      setBerat(t.replace(/[^0-9.gGkKrRaAmMsS\s]/g, ""));
+                    }}
                   />
                 </View>
               )}
@@ -944,6 +1077,40 @@ export default function ScannerScreen() {
 }
 
 const styles = StyleSheet.create({
+  aiScaleBanner: {
+    width: "100%",
+    backgroundColor: "#FFF2F2",
+    borderWidth: 1,
+    borderColor: "#F2C6C5",
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  aiScaleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  aiScaleRowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  aiScaleText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: "#7A1815",
+    flexShrink: 1,
+  },
+  aiScaleResetText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#C8201B",
+    textDecorationLine: "underline",
+  },
   root: {
     flex: 1,
     backgroundColor: "#1C1C1E",

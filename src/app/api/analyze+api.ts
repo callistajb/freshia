@@ -67,6 +67,11 @@ const callGeminiModel = async (
             properties: {
               detectedFruitName: { type: "STRING" },
               freshnessPercentage: { type: "NUMBER" },
+              ripenessStage: { type: "STRING" },
+              daysToRipe: { type: "NUMBER" },
+              daysToSpoil: { type: "NUMBER" },
+              estimatedCount: { type: "NUMBER" },
+              estimatedWeightGrams: { type: "NUMBER" },
               salvageValue: { type: "STRING" },
               shelfLife: { type: "STRING" },
               recipe: { type: "STRING" },
@@ -74,6 +79,11 @@ const callGeminiModel = async (
             required: [
               "detectedFruitName",
               "freshnessPercentage",
+              "ripenessStage",
+              "daysToRipe",
+              "daysToSpoil",
+              "estimatedCount",
+              "estimatedWeightGrams",
               "salvageValue",
               "shelfLife",
               "recipe",
@@ -128,11 +138,46 @@ const callGeminiModel = async (
   const result = JSON.parse(cleanJsonString);
 
   const freshness = Number.parseFloat(String(result.freshnessPercentage));
+  const rawStage = String(result.ripenessStage ?? "ripe").toLowerCase().trim();
+  const validStage = ["unripe", "ripe", "overripe", "spoiled"].includes(rawStage)
+    ? rawStage
+    : freshness <= 15
+      ? "spoiled"
+      : freshness < 45
+        ? "overripe"
+        : "ripe";
+  const parsedDaysToRipe = Math.max(
+    0,
+    Math.min(14, Math.round(Number(result.daysToRipe) || 0)),
+  );
+  const parsedDaysToSpoil = Math.max(
+    0,
+    Math.min(30, Math.round(Number(result.daysToSpoil) || 0)),
+  );
+  const parsedCount = Math.max(
+    0,
+    Math.min(500, Math.round(Number(result.estimatedCount) || 0)),
+  );
+  const parsedWeight = Math.max(
+    0,
+    Math.min(500000, Math.round(Number(result.estimatedWeightGrams) || 0)),
+  );
+
   return {
     detectedFruitName: String(result.detectedFruitName ?? "").trim(),
     freshnessPercentage: Number.isNaN(freshness)
       ? 0
       : Math.min(100, Math.max(0, Math.round(freshness / 5) * 5)),
+    ripenessStage: validStage,
+    daysToRipe: validStage === "unripe" ? Math.max(1, parsedDaysToRipe) : 0,
+    daysToSpoil:
+      validStage === "spoiled"
+        ? 0
+        : validStage === "unripe"
+          ? Math.max(parsedDaysToRipe + 2, parsedDaysToSpoil)
+          : Math.max(1, parsedDaysToSpoil),
+    estimatedCount: parsedCount,
+    estimatedWeightGrams: parsedWeight,
     salvageValue: String(result.salvageValue ?? "-"),
     shelfLife: String(result.shelfLife ?? "-"),
     recipe: String(result.recipe ?? "-"),
@@ -241,10 +286,15 @@ ATURAN PENILAIAN WAJIB:
    - 40% - 64% (Menurun / Harus Segera Diolah): Kulit mulai kusam, keriput ringan, bercak cokelat mulai melebar (15% - 30% permukaan), atau ujung tangkai mulai mengering/menghitam. Sisa masa simpan maksimal 1 hari.
    - 1% - 39% (Tidak Segar / Hampir Busuk / Busuk): Bercak cokelat/hitam sudah melebar dan menyatu (>30% permukaan kulit seperti pisang terlalu matang/busuk), tangkai hitam layu, kulit lembek berair, retak, atau berjamur. Wajib beri skor di bawah 35% dan masa simpan "Hari ini terakhir".
 
-4. KALKULASI EKONOMI & MASA SIMPAN:
+4. SIKLUS KEMATANGAN, SKALA VISUAL, EKONOMI & MASA SIMPAN:
+   - "ripenessStage": WAJIB pilih tepat satu nilai: "unripe" (belum matang/mentah, misal pisang hijau, mangga mengkal, alpukat keras), "ripe" (matang optimal siap makan), "overripe" (terlalu matang / hampir busuk, harus diolah hari ini), atau "spoiled" (sudah busuk / berjamur / tidak layak makan).
+   - "daysToRipe": Jumlah hari menuju matang (isi 0 jika sudah "ripe"/"overripe"/"spoiled"; isi 1-5 jika "unripe").
+   - "daysToSpoil": Total estimasi hari dari HARI INI sampai buah melewati masa layak makan/busuk (isi 0 jika sudah "spoiled"; isi 1 jika "overripe"; jika "unripe" maka daysToSpoil harus lebih besar dari daysToRipe, misal matang 2 hari lagi + layak makan 4 hari = 6).
+   - "estimatedCount": Perkiraan jumlah buah yang terlihat di foto (bilangan bulat, 0 jika bukan buah).
+   - "estimatedWeightGrams": Perkiraan total berat buah yang terlihat dalam gram (0 jika bukan buah).
    - "salvageValue": Jika Mode Bisnis, hitung estimasi harga jual wajar & estimasi keuntungan dalam format "Rp25.000 | Rp8.000" berdasarkan dimensi wadah (P x L x T) atau kondisi buah. Jika Mode Pribadi, tulis estimasi nilai ekonomisnya seperti "Rp15.000" (turunkan drastis jika skor < 40%).
-   - "shelfLife": Prediksi sisa hari layak konsumsi (contoh: "4 - 5 hari lagi", "1 hari lagi", atau "Hari ini terakhir").
-   - "recipe": Berikan 2 ide olahan resep zero-waste singkat sesuai jenis buahnya (jika hampir busuk, sarankan olahan matang seperti bolu pisang/smoothie; jika masih segar, sarankan olahan segar) dengan format "Nama Resep 1: deskripsi singkat\nNama Resep 2: deskripsi singkat".
+   - "shelfLife": Prediksi singkat dalam Bahasa Indonesia (contoh: "Matang dalam 2 hari lagi", "4 - 5 hari lagi", "Hari ini terakhir", atau "Melewati masa layak makan").
+   - "recipe": Berikan 2 ide olahan sesuai fase kematangan ("unripe" -> rujak/asinan/tips pemeraman; "ripe" -> salad/jus segar; "overripe" -> bolu/smoothie/selai zero-waste; "spoiled" -> Eco-Enzyme 3:1:10 dan Pupuk Kompos Organik, JANGAN sarankan untuk dimakan) dengan format "Nama 1: deskripsi singkat\nNama 2: deskripsi singkat".
 
 Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backticks.`;
 

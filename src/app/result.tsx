@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
+import { evaluateFruitLifecycle } from "../utils/fruitLifecycle";
 import { getRecipeMenuImage } from "../utils/recipeImages";
 
 interface AnalysisData {
@@ -21,6 +22,11 @@ interface AnalysisData {
   shelfLife: string;
   recipe: string;
   isOfflinePending?: boolean;
+  ripenessStage?: string;
+  daysToRipe?: number;
+  daysToSpoil?: number;
+  estimatedCount?: number;
+  estimatedWeightGrams?: number;
 }
 
 export default function ResultScreen() {
@@ -30,8 +36,16 @@ export default function ResultScreen() {
     detection?: string;
     mode?: string;
     imageUri?: string;
+    scanTimestamp?: string;
     analysis?: string;
   }>();
+  const [scanTimestampMs, setScanTimestampMs] = useState<number>(() => {
+    const parsedTs = Number(params.scanTimestamp || params.id);
+    return !Number.isNaN(parsedTs) && parsedTs > 1_000_000_000_000
+      ? parsedTs
+      : Date.now();
+  });
+  const [simulatedExtraDays, setSimulatedExtraDays] = useState<number>(0);
 
   const [fruitName, setFruitName] = useState<string>(
     params.detection || "Buah",
@@ -50,6 +64,21 @@ export default function ResultScreen() {
           shelfLife: String(parsed.shelfLife ?? "-"),
           recipe: String(parsed.recipe ?? "-"),
           isOfflinePending: Boolean(parsed.isOfflinePending),
+          ripenessStage: parsed.ripenessStage,
+          daysToRipe:
+            parsed.daysToRipe !== undefined ? Number(parsed.daysToRipe) : undefined,
+          daysToSpoil:
+            parsed.daysToSpoil !== undefined
+              ? Number(parsed.daysToSpoil)
+              : undefined,
+          estimatedCount:
+            parsed.estimatedCount !== undefined
+              ? Number(parsed.estimatedCount)
+              : undefined,
+          estimatedWeightGrams:
+            parsed.estimatedWeightGrams !== undefined
+              ? Number(parsed.estimatedWeightGrams)
+              : undefined,
         };
       } catch {
         // fallback di bawah
@@ -75,6 +104,23 @@ export default function ResultScreen() {
             shelfLife: String(parsed.shelfLife ?? "-"),
             recipe: String(parsed.recipe ?? "-"),
             isOfflinePending: Boolean(parsed.isOfflinePending),
+            ripenessStage: parsed.ripenessStage,
+            daysToRipe:
+              parsed.daysToRipe !== undefined
+                ? Number(parsed.daysToRipe)
+                : undefined,
+            daysToSpoil:
+              parsed.daysToSpoil !== undefined
+                ? Number(parsed.daysToSpoil)
+                : undefined,
+            estimatedCount:
+              parsed.estimatedCount !== undefined
+                ? Number(parsed.estimatedCount)
+                : undefined,
+            estimatedWeightGrams:
+              parsed.estimatedWeightGrams !== undefined
+                ? Number(parsed.estimatedWeightGrams)
+                : undefined,
           });
         } catch (e) {
           console.warn("Gagal parse params analysis:", e);
@@ -113,7 +159,28 @@ export default function ResultScreen() {
               isOfflinePending: Boolean(
                 matched.result.analysis.isOfflinePending,
               ),
+              ripenessStage: matched.result.analysis.ripenessStage,
+              daysToRipe:
+                matched.result.analysis.daysToRipe !== undefined
+                  ? Number(matched.result.analysis.daysToRipe)
+                  : undefined,
+              daysToSpoil:
+                matched.result.analysis.daysToSpoil !== undefined
+                  ? Number(matched.result.analysis.daysToSpoil)
+                  : undefined,
+              estimatedCount:
+                matched.result.analysis.estimatedCount !== undefined
+                  ? Number(matched.result.analysis.estimatedCount)
+                  : undefined,
+              estimatedWeightGrams:
+                matched.result.analysis.estimatedWeightGrams !== undefined
+                  ? Number(matched.result.analysis.estimatedWeightGrams)
+                  : undefined,
             });
+            const matchedTs = Number(matched.id);
+            if (!Number.isNaN(matchedTs) && matchedTs > 1_000_000_000_000) {
+              setScanTimestampMs(matchedTs);
+            }
           }
         }
       } catch (err) {
@@ -254,7 +321,29 @@ export default function ResultScreen() {
     ];
   };
 
-  const recipeItems = parseRecipeList(analysis.recipe);
+  const lifecycle = evaluateFruitLifecycle({
+    fruitName,
+    freshnessPercentage: percent,
+    rawShelfLife: analysis.shelfLife,
+    ripenessStage: analysis.ripenessStage,
+    daysToRipe: analysis.daysToRipe,
+    daysToSpoil: analysis.daysToSpoil,
+    scanTimestampMs,
+    simulatedExtraDays,
+  });
+
+  // Saat hari simulasi diubah atau buah berstatus mentah/busuk, resep otomatis menyesuaikan fase siklus hidup
+  const aiInitialRecipes = parseRecipeList(analysis.recipe);
+  const activeRecipeItems =
+    simulatedExtraDays > 0 ||
+    lifecycle.stage === "unripe" ||
+    lifecycle.stage === "spoiled"
+      ? lifecycle.recipes
+      : aiInitialRecipes.map((r) => ({
+          ...r,
+          tag: lifecycle.stageLabel,
+          isEcoAction: false,
+        }));
 
   // Navigasi ke halaman resep-list sesuai kategori (makanan / minuman) & nama buah
   const handleOpenRecipeRecommendation = (title: string) => {
@@ -441,21 +530,202 @@ export default function ResultScreen() {
             </View>
           ) : (
             <>
-              {/* Kartu 3: Perkiraan bisa dijual (Bisnis) / Perkiraan expired (Pribadi) */}
-              <View style={styles.pinkShelfCard}>
-                <View style={styles.calendarIconBox}>
-                  <Ionicons name="calendar-outline" size={26} color="#C8201B" />
+              {/* Kartu 3: Countdown Siklus Hidup Buah Dinamis (Mentah -> Matang -> Hampir Busuk -> Eco-Action) */}
+              <View
+                style={[
+                  styles.pinkShelfCard,
+                  {
+                    backgroundColor: lifecycle.stageBg,
+                    flexDirection: "column",
+                    alignItems: "stretch",
+                  },
+                ]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View style={styles.calendarIconBox}>
+                    <Ionicons
+                      name={
+                        lifecycle.isExpired
+                          ? "warning-outline"
+                          : lifecycle.stage === "unripe"
+                            ? "hourglass-outline"
+                            : "calendar-outline"
+                      }
+                      size={26}
+                      color={lifecycle.stageColor}
+                    />
+                  </View>
+                  <View style={styles.shelfTextCol}>
+                    <Text
+                      style={[
+                        styles.shelfLabel,
+                        { color: lifecycle.stageColor },
+                      ]}
+                    >
+                      {lifecycle.countdownTitle} • {lifecycle.stageLabel}
+                    </Text>
+                    <Text style={styles.shelfValue}>
+                      {lifecycle.countdownText}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.shelfTextCol}>
-                  <Text style={styles.shelfLabel}>
-                    {isBisnis ? "Perkiraan bisa dijual" : "Perkiraan expired"}
+
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: "#3A3A3C",
+                    marginTop: 8,
+                    lineHeight: 17,
+                  }}
+                >
+                  {lifecycle.nextTransitionNote}
+                </Text>
+
+                {Boolean(
+                  analysis.estimatedCount || analysis.estimatedWeightGrams,
+                ) && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      marginTop: 8,
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name="scale-balance"
+                      size={14}
+                      color={lifecycle.stageColor}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "600",
+                        color: "#4A3A3A",
+                      }}
+                    >
+                      Skala Visual AI:{" "}
+                      {analysis.estimatedCount
+                        ? `~${analysis.estimatedCount} buah`
+                        : ""}
+                      {analysis.estimatedCount && analysis.estimatedWeightGrams
+                        ? " • "
+                        : ""}
+                      {analysis.estimatedWeightGrams
+                        ? analysis.estimatedWeightGrams >= 1000
+                          ? `±${Number((analysis.estimatedWeightGrams / 1000).toFixed(1))}kg`
+                          : `±${analysis.estimatedWeightGrams}g`
+                        : ""}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Simulasi Perubahan Fase & Resep dari Hari ke Hari */}
+                <View style={{ marginTop: 12 }}>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: "700",
+                      color: "#666666",
+                      marginBottom: 6,
+                    }}
+                  >
+                    Prediksi Perubahan Countdown & Resep:
                   </Text>
-                  <Text style={styles.shelfValue}>{analysis.shelfLife}</Text>
+                  <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                    {[0, 2, 4, 7].map((dayOffset) => {
+                      const active = simulatedExtraDays === dayOffset;
+                      return (
+                        <TouchableOpacity
+                          key={dayOffset}
+                          activeOpacity={0.8}
+                          onPress={() => setSimulatedExtraDays(dayOffset)}
+                          style={{
+                            paddingVertical: 5,
+                            paddingHorizontal: 10,
+                            borderRadius: 14,
+                            backgroundColor: active ? "#C8201B" : "#FFFFFF",
+                            borderWidth: 1,
+                            borderColor: active ? "#C8201B" : "#E0D4D4",
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: "700",
+                              color: active ? "#FFFFFF" : "#6E5A5A",
+                            }}
+                          >
+                            {dayOffset === 0 ? "Hari Ini" : `+${dayOffset} Hari`}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
 
-              {/* Kartu 4: Dinamis Sesuai Mode */}
-              {isBisnis ? (
+              {/* Kartu 4: Eco-Action saat Melewati Masa Layak Makan, atau Mode Bisnis / Resep Dinamis */}
+              {lifecycle.isExpired ? (
+                <View
+                  style={[
+                    styles.bottomSectionCard,
+                    { borderColor: "#F2B8B5", backgroundColor: "#FFF7F7" },
+                  ]}
+                >
+                  <View style={styles.cardHeaderRow}>
+                    <MaterialCommunityIcons
+                      name="recycle"
+                      size={20}
+                      color="#9A1B17"
+                    />
+                    <Text style={[styles.cardTitle, { color: "#9A1B17" }]}>
+                      Aksi Zero-Waste (Tidak Layak Makan)
+                    </Text>
+                  </View>
+
+                  {lifecycle.recipes.map((item, idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.recipeItemCard,
+                        { backgroundColor: "#FFFFFF", borderColor: "#F2D5D5", borderWidth: 1 },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.recipeThumbBox,
+                          { backgroundColor: "#FCE8E8", justifyContent: "center", alignItems: "center" },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={idx === 0 ? "flask-outline" : idx === 1 ? "sprout" : "recycle"}
+                          size={26}
+                          color="#9A1B17"
+                        />
+                      </View>
+                      <View style={styles.recipeTextCol}>
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: "700",
+                            color: "#9A1B17",
+                            marginBottom: 2,
+                          }}
+                        >
+                          {item.tag}
+                        </Text>
+                        <Text style={styles.recipeItemTitle} numberOfLines={2}>
+                          {item.title}
+                        </Text>
+                        <Text style={styles.recipeItemSub}>
+                          {item.subtitle}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : isBisnis ? (
                 /* KARTU MODE BISNIS: Keuntungan Jual */
                 <View style={styles.bottomSectionCard}>
                   <View style={styles.cardHeaderRow}>
@@ -484,7 +754,7 @@ export default function ResultScreen() {
                   </View>
                 </View>
               ) : (
-                /* KARTU MODE PRIBADI: Bisa diolah menjadi */
+                /* KARTU MODE PRIBADI: Rekomendasi Resep Otomatis Mengikuti Fase Buah */
                 <View style={styles.bottomSectionCard}>
                   <View style={styles.cardHeaderRow}>
                     <MaterialCommunityIcons
@@ -492,10 +762,16 @@ export default function ResultScreen() {
                       size={20}
                       color="#C8201B"
                     />
-                    <Text style={styles.cardTitle}>Bisa diolah menjadi</Text>
+                    <Text style={styles.cardTitle}>
+                      {lifecycle.stage === "unripe"
+                        ? "Saran Olahan Buah Mentah & Pemeraman"
+                        : lifecycle.stage === "overripe"
+                          ? "Resep Penyelamatan (Segera Olah)"
+                          : "Bisa diolah menjadi"}
+                    </Text>
                   </View>
 
-                  {recipeItems.map((item, idx) => (
+                  {activeRecipeItems.map((item, idx) => (
                     <TouchableOpacity
                       key={idx}
                       style={styles.recipeItemCard}
