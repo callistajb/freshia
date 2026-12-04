@@ -152,8 +152,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: -18,
     bottom: 30,
-    width: width * 0.8,
-    height: height * 0.37,
+    width: width * 0.75,
+    height: height * 0.35,
   },
   bottomSection: {
     paddingHorizontal: 14,
@@ -167,13 +167,13 @@ const styles = StyleSheet.create({
     height: 150,
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     left: 5,
     fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 13,
     left: 5,
     fontFamily: "Poppins_400Regular",
     color: "#E0D6D6",
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   },
   signUpButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Poppins_600SemiBold",
   },
   loginOutlineButton: {
