@@ -23,8 +23,8 @@ import {
   View,
 } from "react-native";
 import { auth } from "../firebaseConfig";
-import { createOrUpdateUserProfile } from "../services/firestoreService";
 import { useGoogleAuth } from "../hooks/useGoogleAuth";
+import { createOrUpdateUserProfile } from "../services/firestoreService";
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -68,7 +68,11 @@ export default function SignInScreen() {
 
     setLoading(true);
     try {
-      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const credential = await signInWithEmailAndPassword(
+        auth,
+        email.trim(),
+        password,
+      );
 
       // Update lastLoginAt di Firestore (buat profil jika belum ada)
       createOrUpdateUserProfile({
@@ -343,8 +347,8 @@ const styles = StyleSheet.create({
     marginTop: 32,
   },
   footerText: {
-    color: "#D1C7C7",
-    fontSize: 13,
+    color: "#FFFFFF",
+    fontSize: 12,
     fontFamily: "Poppins_400Regular",
   },
   footerLink: {

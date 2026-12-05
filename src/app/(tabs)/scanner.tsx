@@ -497,12 +497,25 @@ export default function ScannerScreen() {
           rawClass = "Buah";
         }
       } catch (err: any) {
-        console.warn("Proxy AI Error / Offline:", err.message);
+        const errorMessage = String(err?.message || "");
+        console.warn("Analisis AI gagal:", errorMessage);
 
         if (err?.status === 401) {
           showAlert(
             "Sesi Berakhir",
             "Sesi login Anda tidak valid atau berakhir. Silakan login ulang.",
+          );
+          return;
+        }
+
+        if (
+          /API key not valid|API_KEY_INVALID|invalid API key/i.test(
+            errorMessage,
+          )
+        ) {
+          showAlert(
+            "Kunci Gemini Tidak Valid",
+            "Kunci Gemini di server tidak valid. Periksa GEMINI_API_KEY pada konfigurasi server lokal atau deployment, lalu mulai ulang server. Jangan gunakan EXPO_PUBLIC_GEMINI_API_KEY karena kunci akan ikut dibundle ke aplikasi.",
           );
           return;
         }

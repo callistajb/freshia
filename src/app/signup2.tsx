@@ -379,8 +379,8 @@ const styles = StyleSheet.create({
     marginTop: 32,
   },
   footerText: {
-    color: "#D1C7C7",
-    fontSize: 13,
+    color: "#FFFFFF",
+    fontSize: 12,
     fontFamily: "Poppins_400Regular",
   },
   footerLink: {

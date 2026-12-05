@@ -22,13 +22,16 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
+import {
+  ensureCollectionsInitialized,
+  submitFeedback,
+} from "../../services/firestoreService";
 import { resolveUserAvatar } from "../../utils/avatarSync";
-import { submitFeedback, ensureCollectionsInitialized } from "../../services/firestoreService";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -71,8 +74,14 @@ export default function ProfileScreen() {
     }
 
     const currentUid = auth.currentUser?.uid;
-    const resolvedAv = await resolveUserAvatar(auth.currentUser); if (resolvedAv) { setCustomPhoto(resolvedAv); setImgError(false); }
-    if (currentUid) { ensureCollectionsInitialized(currentUid).catch(() => {}); }
+    const resolvedAv = await resolveUserAvatar(auth.currentUser);
+    if (resolvedAv) {
+      setCustomPhoto(resolvedAv);
+      setImgError(false);
+    }
+    if (currentUid) {
+      ensureCollectionsInitialized(currentUid).catch(() => {});
+    }
 
     // Muat foto profil kustom (Base64 dari cache lokal / Firestore)
     if (currentUid) {
@@ -210,7 +219,10 @@ export default function ProfileScreen() {
       if (Platform.OS === "web") {
         window.alert("Silakan login terlebih dahulu.");
       } else {
-        Alert.alert("Login Diperlukan", "Silakan login terlebih dahulu untuk memberi feedback.");
+        Alert.alert(
+          "Login Diperlukan",
+          "Silakan login terlebih dahulu untuk memberi feedback.",
+        );
       }
       return;
     }
@@ -532,13 +544,19 @@ export default function ProfileScreen() {
                 <>
                   <Text style={styles.customSwitchLabelOn}>ON</Text>
                   <View
-                    style={[styles.customSwitchThumb, styles.customSwitchThumbOn]}
+                    style={[
+                      styles.customSwitchThumb,
+                      styles.customSwitchThumbOn,
+                    ]}
                   />
                 </>
               ) : (
                 <>
                   <View
-                    style={[styles.customSwitchThumb, styles.customSwitchThumbOff]}
+                    style={[
+                      styles.customSwitchThumb,
+                      styles.customSwitchThumbOff,
+                    ]}
                   />
                   <Text style={styles.customSwitchLabelOff}>OFF</Text>
                 </>
@@ -811,8 +829,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   logo: {
-    width: 105,
-    height: 36,
+    width: 100,
+    height: 100,
   },
   logoutIconButton: {
     padding: 6,
@@ -860,12 +878,14 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: 22,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 3,
   },
   userEmail: {
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     color: "#F8E5E5",
     marginBottom: 8,
   },
@@ -880,6 +900,7 @@ const styles = StyleSheet.create({
   },
   providerBadgeText: {
     fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#FFFFFF",
   },
@@ -911,12 +932,14 @@ const styles = StyleSheet.create({
   },
   statNumber: {
     fontSize: 17,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 2,
   },
   statLabel: {
     fontSize: 11,
+    fontFamily: "Poppins_500Medium",
     fontWeight: "500",
     color: "#7A2825",
   },
@@ -928,6 +951,7 @@ const styles = StyleSheet.create({
 
   sectionTitle: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 12,
@@ -960,11 +984,13 @@ const styles = StyleSheet.create({
   },
   menuText: {
     fontSize: 14.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#9A1B17",
   },
   menuSubText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#7A6A6A",
     marginTop: 1,
   },
@@ -1002,12 +1028,14 @@ const styles = StyleSheet.create({
   },
   customSwitchLabelOn: {
     fontSize: 10,
-    fontWeight: "800",
+    fontFamily: "Poppins_700Bold",
+    fontWeight: "700",
     color: "#FFFFFF",
     marginLeft: 5,
   },
   customSwitchLabelOff: {
     fontSize: 10,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#6E6565",
     marginRight: 4,
@@ -1020,6 +1048,7 @@ const styles = StyleSheet.create({
   },
   modePillText: {
     fontSize: 12,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
   },
@@ -1037,6 +1066,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     fontSize: 14,
+    fontFamily: "Poppins_400Regular",
     color: "#333",
     marginBottom: 20,
     backgroundColor: "#FAFAFA",
@@ -1044,6 +1074,7 @@ const styles = StyleSheet.create({
   versionText: {
     textAlign: "center",
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#A89898",
     marginTop: 8,
   },
@@ -1080,6 +1111,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 22,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#000000",
     marginBottom: 8,
@@ -1087,6 +1119,7 @@ const styles = StyleSheet.create({
   },
   modalSubtitle: {
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     color: "#222222",
     textAlign: "center",
     lineHeight: 19,
@@ -1109,6 +1142,7 @@ const styles = StyleSheet.create({
   yesButtonText: {
     color: "#FFFFFF",
     fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
   cancelButton: {
@@ -1124,6 +1158,7 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     color: "#9A1B17",
     fontSize: 14,
+    fontFamily: "Poppins_500Medium",
     fontWeight: "500",
   },
 });

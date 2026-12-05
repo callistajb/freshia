@@ -22,7 +22,10 @@ export default function ResepScreen() {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => { resolveUserAvatar(currentUser).then(setCustomPhoto).catch(() => {});
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      resolveUserAvatar(currentUser)
+        .then(setCustomPhoto)
+        .catch(() => {});
       setUser(currentUser);
       setImgError(false);
     });
@@ -32,7 +35,16 @@ export default function ResepScreen() {
   const displayName =
     user?.displayName || (user?.email ? user.email.split("@")[0] : "Freshian");
   const activeAvatarUri = customPhoto || user?.photoURL || null;
-  useFocusEffect(useCallback(() => { resolveUserAvatar(auth.currentUser).then((av) => { setCustomPhoto(av); setImgError(false); }).catch(() => {}); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      resolveUserAvatar(auth.currentUser)
+        .then((av) => {
+          setCustomPhoto(av);
+          setImgError(false);
+        })
+        .catch(() => {});
+    }, []),
+  );
 
   const handleSelectCategory = (kategori: "makanan" | "minuman") => {
     router.push({
@@ -181,8 +193,8 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   logo: {
-    width: 115,
-    height: 40,
+    width: 100,
+    height: 100,
   },
   profileAvatarButton: {
     width: 42,
@@ -208,13 +220,15 @@ const styles = StyleSheet.create({
     paddingRight: 20,
   },
   greetingTitle: {
-    fontSize: 22,
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 6,
   },
   greetingSubtitle: {
-    fontSize: 13.5,
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 19,
     color: "#FDECEC",
   },
@@ -232,20 +246,22 @@ const styles = StyleSheet.create({
   },
   buahFreshiaMascot: {
     position: "absolute",
-    top: -62,
+    top: -90,
     right: 14,
-    width: 175,
-    height: 92,
+    width: 150,
+    height: 150,
     zIndex: 10,
   },
   sectionTitle: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     marginBottom: 3,
   },
   sectionSubtitle: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#9A1B17",
     marginBottom: 18,
   },
@@ -287,6 +303,7 @@ const styles = StyleSheet.create({
   },
   categoryTitle: {
     fontSize: 16.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     lineHeight: 22,

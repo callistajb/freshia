@@ -72,14 +72,22 @@ export default function HomeScreen() {
   const [isReminderEnabled, setIsReminderEnabled] = useState<boolean>(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => { resolveUserAvatar(currentUser).then(setCustomPhoto).catch(() => {});
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      resolveUserAvatar(currentUser)
+        .then(setCustomPhoto)
+        .catch(() => {});
       setUser(currentUser);
     });
     return unsubscribe;
   }, []);
 
   const loadHomeReminders = useCallback(async () => {
-    resolveUserAvatar(auth.currentUser).then((av) => { setCustomPhoto(av); setImgError(false); }).catch(() => {});
+    resolveUserAvatar(auth.currentUser)
+      .then((av) => {
+        setCustomPhoto(av);
+        setImgError(false);
+      })
+      .catch(() => {});
     // 0. Cek preferensi Reminder Buah Hampir Busuk dari halaman Profile
     let enabled = true;
     try {
@@ -265,7 +273,8 @@ export default function HomeScreen() {
             >
               {activeAvatarUri && !imgError ? (
                 <Image
-                  source={{ uri: activeAvatarUri }} onError={() => setImgError(true)}
+                  source={{ uri: activeAvatarUri }}
+                  onError={() => setImgError(true)}
                   style={styles.profileAvatar}
                 />
               ) : (
@@ -472,8 +481,8 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   logo: {
-    width: 115,
-    height: 40,
+    width: 100,
+    height: 100,
   },
   profileAvatarButton: {
     width: 42,
@@ -499,13 +508,15 @@ const styles = StyleSheet.create({
     paddingRight: 20,
   },
   greetingTitle: {
-    fontSize: 22,
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 6,
   },
   greetingSubtitle: {
-    fontSize: 13.5,
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 19,
     color: "#FDECEC",
   },
@@ -523,14 +534,15 @@ const styles = StyleSheet.create({
   },
   buahFreshiaMascot: {
     position: "absolute",
-    top: -62,
+    top: -90,
     right: 14,
-    width: 175,
-    height: 92,
+    width: 150,
+    height: 150,
     zIndex: 10,
   },
   welcomeHeading: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     marginBottom: 14,
@@ -561,6 +573,7 @@ const styles = StyleSheet.create({
   },
   alertTitle: {
     fontSize: 13.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     lineHeight: 18,
@@ -568,6 +581,7 @@ const styles = StyleSheet.create({
   },
   alertSubtitle: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
   },
 
@@ -586,12 +600,14 @@ const styles = StyleSheet.create({
   },
   reminderTitle: {
     fontSize: 17,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 2,
   },
   reminderSubtitle: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#9A1B17",
   },
   smallBellCircle: {
@@ -612,6 +628,7 @@ const styles = StyleSheet.create({
   },
   emptyReminderText: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#9E9E9E",
     textAlign: "center",
   },
@@ -628,6 +645,7 @@ const styles = StyleSheet.create({
   },
   fruitName: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginBottom: 4,
@@ -639,6 +657,7 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
   },
@@ -651,6 +670,7 @@ const styles = StyleSheet.create({
   detailButtonText: {
     color: "#FFFFFF",
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
 
@@ -689,6 +709,7 @@ const styles = StyleSheet.create({
   },
   recipeQuoteTitle: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     lineHeight: 20,
@@ -696,6 +717,7 @@ const styles = StyleSheet.create({
   },
   recipeDesc: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 16,
     color: "#9A1B17",
     marginBottom: 14,
@@ -710,6 +732,7 @@ const styles = StyleSheet.create({
   recipeButtonText: {
     color: "#FFFFFF",
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
   apelMakanImage: {

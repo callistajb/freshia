@@ -56,7 +56,10 @@ export default function HistoryScreen() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("terbaru");
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => { resolveUserAvatar(currentUser).then(setCustomPhoto).catch(() => {});
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      resolveUserAvatar(currentUser)
+        .then(setCustomPhoto)
+        .catch(() => {});
       setUser(currentUser);
       setImgError(false);
     });
@@ -65,7 +68,12 @@ export default function HistoryScreen() {
 
   // Memuat riwayat dari AsyncStorage (Offline-First) lalu menyinkronkan dengan Firestore
   const loadHistoryData = useCallback(async () => {
-    resolveUserAvatar(auth.currentUser).then((av) => { setCustomPhoto(av); setImgError(false); }).catch(() => {});
+    resolveUserAvatar(auth.currentUser)
+      .then((av) => {
+        setCustomPhoto(av);
+        setImgError(false);
+      })
+      .catch(() => {});
     const currentUid = auth.currentUser?.uid;
 
     // 1. Baca dari cache lokal AsyncStorage dulu agar tampil instan
@@ -663,8 +671,8 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   logo: {
-    width: 115,
-    height: 40,
+    width: 100,
+    height: 100,
   },
   profileAvatarButton: {
     width: 42,
@@ -690,13 +698,15 @@ const styles = StyleSheet.create({
     paddingRight: 20,
   },
   greetingTitle: {
-    fontSize: 22,
+    fontSize: 20,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 6,
   },
   greetingSubtitle: {
-    fontSize: 13.5,
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 19,
     color: "#FDECEC",
   },
@@ -714,10 +724,10 @@ const styles = StyleSheet.create({
   },
   buahFreshiaMascot: {
     position: "absolute",
-    top: -62,
+    top: -90,
     right: 14,
-    width: 175,
-    height: 92,
+    width: 150,
+    height: 150,
     zIndex: 10,
   },
   sectionHeaderRow: {
@@ -728,12 +738,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     marginBottom: 3,
   },
   sectionSubtitle: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#9A1B17",
   },
   clearAllButton: {
@@ -747,6 +759,7 @@ const styles = StyleSheet.create({
   },
   clearAllText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
   },
@@ -769,6 +782,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13.5,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -795,11 +809,13 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 12,
+    fontFamily: "Poppins_500Medium",
     fontWeight: "500",
     color: "#8E8E93",
   },
   filterPillTextActive: {
     color: "#9A1B17",
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
 
@@ -825,6 +841,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 6,
@@ -832,6 +849,7 @@ const styles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     textAlign: "center",
     lineHeight: 18,
@@ -846,6 +864,7 @@ const styles = StyleSheet.create({
   scanNowButtonText: {
     color: "#FFFFFF",
     fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
 
@@ -892,6 +911,7 @@ const styles = StyleSheet.create({
   scannedTitle: {
     flex: 1,
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
   },
@@ -908,6 +928,7 @@ const styles = StyleSheet.create({
   },
   freshBadgeText: {
     fontSize: 11,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   freshBadgeTextGood: {
@@ -918,6 +939,7 @@ const styles = StyleSheet.create({
   },
   dateTimeText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
     marginBottom: 5,
   },
@@ -928,6 +950,7 @@ const styles = StyleSheet.create({
   },
   modeText: {
     fontSize: 12,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
   },

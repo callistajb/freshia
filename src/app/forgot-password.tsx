@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   backButton: {
     position: "absolute",
     left: 0,
-    top: 0,
+    top: -10,
     zIndex: 1,
     width: 40,
     height: 40,
@@ -208,6 +208,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 200,
     height: 200,
+    top: 20,
   },
   formContainer: {
     width: "100%",
@@ -293,8 +294,8 @@ const styles = StyleSheet.create({
     marginTop: 32,
   },
   footerText: {
-    color: "#D1C7C7",
-    fontSize: 13,
+    color: "#FFFFFF",
+    fontSize: 12,
     fontFamily: "Poppins_400Regular",
   },
   footerLink: {

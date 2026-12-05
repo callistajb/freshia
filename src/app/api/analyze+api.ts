@@ -317,6 +317,13 @@ Kembalikan respons MURNI dalam format JSON sesuai schema tanpa markdown backtick
       });
     } catch (err: any) {
       lastError = err;
+      if (
+        /API key not valid|API_KEY_INVALID|invalid API key/i.test(
+          String(err?.message || ""),
+        )
+      ) {
+        break;
+      }
       if (err?.status === 503 || err?.status === 429) {
         await new Promise((r) => setTimeout(r, 900));
         try {
