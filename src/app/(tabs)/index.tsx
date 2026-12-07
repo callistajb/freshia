@@ -118,7 +118,7 @@ export default function HomeScreen() {
         if (Array.isArray(parsed)) {
           items = parsed
             .filter((entry: any) => {
-              if (currentUid && entry.userId && entry.userId !== currentUid) {
+              if (currentUid && entry.userId !== currentUid) {
                 return false;
               }
               const pct = Number(
@@ -300,26 +300,66 @@ export default function HomeScreen() {
 
           <Text style={styles.welcomeHeading}>Welcome to Freshia</Text>
 
-          {/* Banner 1: Peringatan Tanggal Busuk (hanya tampil jika Reminder aktif) */}
+          {/* Banner 1: Dinamis — Akun Baru (Onboarding Scan) vs Semua Segar vs Peringatan Busuk */}
           {isReminderEnabled && (
-            <TouchableOpacity
-              style={styles.alertBanner}
-              activeOpacity={0.85}
-              onPress={() => router.push("/reminder")}
-            >
-              <View style={styles.alertBellCircle}>
-                <Ionicons name="notifications" size={24} color="#9A1B17" />
-              </View>
-              <View style={styles.alertTextBox}>
-                <Text style={styles.alertTitle}>
-                  Ada Buah yang{"\n"}mendekati tanggal busuk !
-                </Text>
-                <Text style={styles.alertSubtitle}>
-                  Cek sekarang agar tidak terbuang
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={22} color="#1C1C1E" />
-            </TouchableOpacity>
+            reminders.length === 0 ? (
+              <TouchableOpacity
+                style={styles.alertBanner}
+                activeOpacity={0.85}
+                onPress={() => router.push("/(tabs)/scanner")}
+              >
+                <View style={styles.alertBellCircle}>
+                  <Ionicons name="scan-outline" size={24} color="#9A1B17" />
+                </View>
+                <View style={styles.alertTextBox}>
+                  <Text style={styles.alertTitle}>
+                    Yuk, Scan Buah Pertamamu!
+                  </Text>
+                  <Text style={styles.alertSubtitle}>
+                    Akunmu masih baru — cek kesegaran buah pertamamu sekarang
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color="#1C1C1E" />
+              </TouchableOpacity>
+            ) : reminders.some((r) => r.remainingDaysNum <= 2) ? (
+              <TouchableOpacity
+                style={styles.alertBanner}
+                activeOpacity={0.85}
+                onPress={() => router.push("/reminder")}
+              >
+                <View style={styles.alertBellCircle}>
+                  <Ionicons name="notifications" size={24} color="#9A1B17" />
+                </View>
+                <View style={styles.alertTextBox}>
+                  <Text style={styles.alertTitle}>
+                    Ada Buah yang{"\n"}mendekati tanggal busuk !
+                  </Text>
+                  <Text style={styles.alertSubtitle}>
+                    Cek sekarang agar tidak terbuang
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color="#1C1C1E" />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.alertBanner, { backgroundColor: "#EDF9F0" }]}
+                activeOpacity={0.85}
+                onPress={() => router.push("/reminder")}
+              >
+                <View style={[styles.alertBellCircle, { backgroundColor: "#D6F2DD" }]}>
+                  <Ionicons name="checkmark-circle" size={24} color="#2E9E47" />
+                </View>
+                <View style={styles.alertTextBox}>
+                  <Text style={[styles.alertTitle, { color: "#1E6B30" }]}>
+                    Semua Buahmu Masih Segar!
+                  </Text>
+                  <Text style={styles.alertSubtitle}>
+                    Pantau terus masa simpan buahmu di halaman Reminder
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color="#1E6B30" />
+              </TouchableOpacity>
+            )
           )}
 
           {/* Kartu 2: Reminder Buah */}
@@ -328,9 +368,11 @@ export default function HomeScreen() {
               <View>
                 <Text style={styles.reminderTitle}>Reminder Buah</Text>
                 <Text style={styles.reminderSubtitle}>
-                  {isReminderEnabled
-                    ? "Buah yang hampir busuk"
-                    : "Notifikasi reminder dinonaktifkan"}
+                  {!isReminderEnabled
+                    ? "Notifikasi reminder dinonaktifkan"
+                    : reminders.length === 0
+                      ? "Belum ada buah yang dipindai"
+                      : "Pantauan masa simpan buahmu"}
                 </Text>
               </View>
               <TouchableOpacity
@@ -350,7 +392,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Kotak Putih Kosong jika reminder nonaktif atau belum ada buah hampir busuk */}
+            {/* Tampilan ramah khusus akun baru jika belum pernah scan buah */}
             {!isReminderEnabled ? (
               <TouchableOpacity
                 style={styles.emptyReminderBox}
@@ -362,10 +404,31 @@ export default function HomeScreen() {
                 </Text>
               </TouchableOpacity>
             ) : reminders.length === 0 ? (
-              <View style={styles.emptyReminderBox}>
-                <Text style={styles.emptyReminderText}>
-                  Belum ada buah yang mendekati tanggal busuk
+              <View style={[styles.emptyReminderBox, { paddingVertical: 20, gap: 10 }]}>
+                <Ionicons name="camera-outline" size={32} color="#C8201B" />
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontFamily: "Poppins_700Bold",
+                    fontWeight: "700",
+                    color: "#9A1B17",
+                    textAlign: "center",
+                  }}
+                >
+                  Belum Ada Buah yang Di-scan
                 </Text>
+                <Text style={[styles.emptyReminderText, { lineHeight: 18 }]}>
+                  Selamat datang di Freshia! Scan buah pertamamu untuk melihat
+                  countdown masa simpan, tingkat kesegaran, dan rekomendasi
+                  resep zero-waste otomatis.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.detailButton, { paddingHorizontal: 20, paddingVertical: 10, marginTop: 4 }]}
+                  activeOpacity={0.85}
+                  onPress={() => router.push("/(tabs)/scanner")}
+                >
+                  <Text style={styles.detailButtonText}>Scan Buah Sekarang ›</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               reminders.map((item) => (
