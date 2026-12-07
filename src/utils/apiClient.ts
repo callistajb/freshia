@@ -26,12 +26,15 @@ export function resolveApiUrl(path: string): string {
   if (__DEV__) {
     const hostUri = Constants.expoConfig?.hostUri;
     if (hostUri) {
-      const isTunnelOrHttps =
-        hostUri.includes(".exp.direct") ||
-        hostUri.endsWith(":443") ||
-        hostUri.endsWith(":80");
-      const cleanHost = hostUri.replace(/:(80|443)$/, "");
-      const protocol = isTunnelOrHttps ? "https" : "http";
+      const cleanHost = hostUri
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/.*$/, "")
+        .replace(/:(80|443)$/, "");
+      const isLocalDevHost =
+        /^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i.test(
+          cleanHost,
+        ) || /:\d+$/.test(cleanHost);
+      const protocol = isLocalDevHost ? "http" : "https";
       return `${protocol}://${cleanHost}${normalizedPath}`;
     }
   }
