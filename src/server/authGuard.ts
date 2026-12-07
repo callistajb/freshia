@@ -25,6 +25,23 @@ const FIREBASE_WEB_API_KEY =
 // Rate limit store per instance (UID+endpoint -> daftar timestamp ms)
 const rateLimitStore = new Map<string, number[]>();
 
+export function corsHeaders(request?: Request): Record<string, string> {
+  const reqOrigin = request?.headers.get("origin");
+  return {
+    "Access-Control-Allow-Origin": reqOrigin || "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+  };
+}
+
+export function corsPreflightResponse(request: Request): Response {
+  return new Response(null, {
+    status: 204,
+    headers: corsHeaders(request),
+  });
+}
+
 export function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
@@ -36,6 +53,7 @@ export function jsonResponse(
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      ...corsHeaders(),
       ...extraHeaders,
     },
   });

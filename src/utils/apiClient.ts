@@ -92,6 +92,7 @@ export async function authorizedPost<T = any>(
   }
 
   if (!response.ok) {
+    console.warn(`[apiClient] HTTP ${response.status} pada ${url}`);
     const err: any = new Error(
       data?.error || `Permintaan server gagal (HTTP ${response.status})`,
     );

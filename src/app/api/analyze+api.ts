@@ -1,9 +1,14 @@
 import {
   checkRateLimit,
+  corsPreflightResponse,
   jsonResponse,
   parseJsonBody,
   verifyFirebaseRequest,
 } from "../../server/authGuard";
+
+export function OPTIONS(request: Request): Response {
+  return corsPreflightResponse(request);
+}
 
 interface AnalyzeRequestBody {
   imageBase64?: string;
