@@ -1,9 +1,4 @@
-import {
-  makeRedirectUri,
-  ResponseType,
-  useAuthRequest,
-} from "expo-auth-session";
-import * as Google from "expo-auth-session/providers/google";
+import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -23,6 +18,7 @@ if (Platform.OS !== "web") {
 const WEB_CLIENT_ID =
   "871076206639-ht4gn47j53ug1i0ekq1v7vb655rfgthm.apps.googleusercontent.com";
 const PROXY_REDIRECT_URI = "https://auth.expo.io/@sorye/freshia";
+const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 
 /**
  * Ekstrak id_token dari URL kembalian OAuth (mendukung query '?' maupun hash '#').
@@ -41,24 +37,6 @@ function extractIdTokenFromUrl(rawUrl: string): string | null {
 export function useGoogleAuth() {
   const router = useRouter();
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  const [extraParams] = useState(() => ({
-    nonce: "freshia_nonce_" + Math.random().toString(36).substring(2),
-    prompt: "select_account",
-  }));
-
-  // Gunakan Expo AuthSession Proxy agar bekerja konsisten baik di LAN (npx expo start) maupun --tunnel
-  const [request] = useAuthRequest(
-    {
-      clientId: WEB_CLIENT_ID,
-      redirectUri: PROXY_REDIRECT_URI,
-      responseType: ResponseType.IdToken,
-      usePKCE: false,
-      scopes: ["openid", "profile", "email"],
-      extraParams,
-    },
-    Google.discovery,
-  );
 
   const showError = (message: string) => {
     if (Platform.OS === "web") {
@@ -84,13 +62,19 @@ export function useGoogleAuth() {
           provider: "google",
         }).catch(() => {});
         router.replace("/(tabs)");
-      } else if (request) {
-        // Mobile (Expo Go LAN maupun --tunnel, serta standalone): gunakan proxy auth.expo.io -> returnUrl lokal
-        const returnUrl = makeRedirectUri({
-          scheme: "freshia",
-          path: "expo-auth-session",
-        });
-        const authUrl = await request.makeAuthUrlAsync(Google.discovery);
+      } else {
+        // Mobile (Expo Go LAN, --tunnel, maupun standalone) tanpa modul native ExpoCrypto
+        const returnUrl = Linking.createURL("expo-auth-session");
+        const nonce = `freshia_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const authUrl = `${GOOGLE_AUTH_ENDPOINT}?${new URLSearchParams({
+          client_id: WEB_CLIENT_ID,
+          redirect_uri: PROXY_REDIRECT_URI,
+          response_type: "id_token",
+          scope: "openid profile email",
+          nonce,
+          prompt: "select_account",
+        }).toString()}`;
+
         const startUrl = `${PROXY_REDIRECT_URI}/start?${new URLSearchParams({
           authUrl,
           returnUrl,
@@ -115,33 +99,26 @@ export function useGoogleAuth() {
             }).catch(() => {});
             router.replace("/(tabs)");
           } else {
-            showError("Token Google tidak ditemukan pada respons.");
+            showError(
+              "Token autentikasi Google tidak ditemukan. Silakan coba lagi.",
+            );
           }
-        } else if (result.type === "cancel" || result.type === "dismiss") {
-          // User membatalkan jendela login, tidak perlu tampilkan error
-        } else {
-          showError(
-            "Autentikasi Google gagal diselesaikan. Pastikan koneksi internet aktif.",
-          );
         }
-      } else {
-        showError(
-          "Google Sign-In belum siap. Pastikan koneksi internet aktif, lalu coba lagi.",
-        );
       }
     } catch (error: any) {
-      if (error?.code === "auth/unauthorized-domain") {
-        const host =
-          Platform.OS === "web" && typeof window !== "undefined"
-            ? window.location.hostname
-            : "domain ini";
-        showError(
-          `Domain "${host}" belum didaftarkan di Firebase Console (Authentication -> Settings -> Authorized domains).`,
-        );
-      } else if (error?.code !== "auth/popup-closed-by-user") {
-        showError(
-          error?.message || "Terjadi kesalahan saat masuk dengan Google.",
-        );
+      if (
+        error?.code !== "auth/popup-closed-by-user" &&
+        error?.code !== "auth/cancelled-popup-request"
+      ) {
+        if (error?.code === "auth/unauthorized-domain") {
+          showError(
+            "Domain saat ini belum terdaftar di Firebase Authorized Domains. Tambahkan domain di Firebase Console → Authentication → Settings → Authorized domains.",
+          );
+        } else {
+          showError(
+            error?.message || "Terjadi kesalahan saat masuk dengan Google.",
+          );
+        }
       }
     } finally {
       setGoogleLoading(false);
@@ -151,6 +128,7 @@ export function useGoogleAuth() {
   return {
     handleGoogleSignIn,
     googleLoading,
-    disabled: Platform.OS !== "web" && !request,
+    disabled: googleLoading,
+    isGoogleReady: true,
   };
 }
