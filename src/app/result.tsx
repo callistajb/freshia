@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
+import { LiveCountdownBadge } from "../components/LiveCountdownBadge";
 import { evaluateFruitLifecycle } from "../utils/fruitLifecycle";
 import { RecipeImage } from "../components/RecipeImage";
 
@@ -570,6 +571,13 @@ export default function ResultScreen() {
                     </Text>
                   </View>
                 </View>
+
+                {/* Timer Countdown Real-Time (Hari : Jam : Menit : Detik) */}
+                <LiveCountdownBadge
+                  targetTimestampMs={lifecycle.targetTimestampMs}
+                  accentColor={lifecycle.stageColor}
+                  isExpired={lifecycle.isExpired}
+                />
 
                 <Text
                   style={{

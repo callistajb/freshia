@@ -39,7 +39,49 @@ export interface LifecycleState {
   daysToSpoilRemaining: number;
   elapsedDays: number;
   isExpired: boolean;
+  /** Timestamp target (ms) untuk live ticking countdown (Hari : Jam : Menit : Detik) */
+  targetTimestampMs: number;
   recipes: LifecycleRecipe[];
+}
+
+export interface CountdownParts {
+  days: string;
+  hours: string;
+  minutes: string;
+  seconds: string;
+  compactText: string;
+  isZero: boolean;
+}
+
+export function getCountdownParts(
+  targetTimestampMs: number,
+  nowMs: number = Date.now(),
+): CountdownParts {
+  const diffMs = Math.max(0, targetTimestampMs - nowMs);
+  if (diffMs <= 0) {
+    return {
+      days: "00",
+      hours: "00",
+      minutes: "00",
+      seconds: "00",
+      compactText: "00h : 00j : 00m : 00d",
+      isZero: true,
+    };
+  }
+  const totalSec = Math.floor(diffMs / 1000);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = (v: number) => String(v).padStart(2, "0");
+  return {
+    days: pad(d),
+    hours: pad(h),
+    minutes: pad(m),
+    seconds: pad(s),
+    compactText: `${pad(d)}h : ${pad(h)}j : ${pad(m)}m : ${pad(s)}d`,
+    isZero: false,
+  };
 }
 
 function parseDaysFromText(raw?: string): number | null {
@@ -229,6 +271,12 @@ export function evaluateFruitLifecycle(input: LifecycleInput): LifecycleState {
   }
 
   const recipes = buildStageRecipes(input.fruitName, currentStage);
+  const baseScanMs =
+    input.scanTimestampMs && !Number.isNaN(input.scanTimestampMs)
+      ? input.scanTimestampMs
+      : Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const simOffsetMs = extraDays * DAY_MS;
 
   if (currentStage === "unripe") {
     const edibleAfterRipe = Math.max(1, initialDaysToSpoil - initialDaysToRipe);
@@ -244,6 +292,7 @@ export function evaluateFruitLifecycle(input: LifecycleInput): LifecycleState {
       daysToSpoilRemaining,
       elapsedDays,
       isExpired: false,
+      targetTimestampMs: baseScanMs + initialDaysToRipe * DAY_MS - simOffsetMs,
       recipes,
     };
   }
@@ -261,6 +310,7 @@ export function evaluateFruitLifecycle(input: LifecycleInput): LifecycleState {
       daysToSpoilRemaining,
       elapsedDays,
       isExpired: false,
+      targetTimestampMs: baseScanMs + initialDaysToSpoil * DAY_MS - simOffsetMs,
       recipes,
     };
   }
@@ -279,6 +329,10 @@ export function evaluateFruitLifecycle(input: LifecycleInput): LifecycleState {
       daysToSpoilRemaining: 1,
       elapsedDays,
       isExpired: false,
+      targetTimestampMs: Math.max(
+        Date.now() + 3600_000,
+        baseScanMs + initialDaysToSpoil * DAY_MS - simOffsetMs,
+      ),
       recipes,
     };
   }
@@ -300,6 +354,7 @@ export function evaluateFruitLifecycle(input: LifecycleInput): LifecycleState {
     daysToSpoilRemaining: 0,
     elapsedDays,
     isExpired: true,
+    targetTimestampMs: 0,
     recipes,
   };
 }

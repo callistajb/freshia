@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
+import { LiveCountdownBadge } from "../components/LiveCountdownBadge";
 import { auth, db } from "../firebaseConfig";
 import { evaluateFruitLifecycle } from "../utils/fruitLifecycle";
 
@@ -23,6 +24,9 @@ export interface FruitReminder {
   name: string;
   daysLeft: string;
   remainingDaysNum: number;
+  targetTimestampMs?: number;
+  stageColor?: string;
+  isExpired?: boolean;
   storageTip: string;
   imageUri?: string;
   mode?: string;
@@ -35,7 +39,14 @@ const calculateDynamicShelfLife = (
   scanDateMs: number,
   fruitName = "Buah",
   analysis?: any,
-): { label: string; remainingDays: number; stageTip?: string } => {
+): {
+  label: string;
+  remainingDays: number;
+  targetTimestampMs: number;
+  stageColor: string;
+  isExpired: boolean;
+  stageTip?: string;
+} => {
   const lc = evaluateFruitLifecycle({
     fruitName,
     freshnessPercentage: Number(analysis?.freshnessPercentage ?? 70),
@@ -50,6 +61,9 @@ const calculateDynamicShelfLife = (
     return {
       label: lc.countdownText,
       remainingDays: 0,
+      targetTimestampMs: 0,
+      stageColor: lc.stageColor,
+      isExpired: true,
       stageTip: "Jangan dikonsumsi — olah jadi Eco-Enzyme (3:1:10) atau Pupuk Kompos!",
     };
   }
@@ -57,12 +71,18 @@ const calculateDynamicShelfLife = (
     return {
       label: lc.countdownText,
       remainingDays: lc.daysToRipeRemaining,
+      targetTimestampMs: lc.targetTimestampMs,
+      stageColor: lc.stageColor,
+      isExpired: false,
       stageTip: "Simpan di suhu ruang dalam kantong kertas agar matang merata",
     };
   }
   return {
     label: lc.countdownText,
     remainingDays: lc.daysToSpoilRemaining,
+    targetTimestampMs: lc.targetTimestampMs,
+    stageColor: lc.stageColor,
+    isExpired: false,
   };
 };
 
@@ -151,18 +171,17 @@ export default function ReminderScreen() {
             ? data.timestamp.toDate().getTime()
             : Date.now();
           const rawShelf = String(data.analysis?.shelfLife || "3 hari");
-          const { label, remainingDays, stageTip } = calculateDynamicShelfLife(
-            rawShelf,
-            scanMs,
-            fruitName,
-            data.analysis,
-          );
+          const { label, remainingDays, targetTimestampMs, stageColor, isExpired, stageTip } =
+            calculateDynamicShelfLife(rawShelf, scanMs, fruitName, data.analysis);
 
           return {
             id: docSnap.id,
             name: fruitName,
             daysLeft: label,
             remainingDaysNum: remainingDays,
+            targetTimestampMs,
+            stageColor,
+            isExpired,
             storageTip: stageTip || getStorageTipByFruit(fruitName),
             imageUri: data.imageUrl || undefined,
             mode: data.mode,
@@ -204,12 +223,13 @@ export default function ReminderScreen() {
                 entry.result?.analysis?.shelfLife || "3 hari",
               );
               const scanTimestamp = Number(entry.id) || Date.now();
-              const { label, remainingDays, stageTip } = calculateDynamicShelfLife(
-                rawShelf,
-                scanTimestamp,
-                fruitName,
-                entry.result?.analysis,
-              );
+              const { label, remainingDays, targetTimestampMs, stageColor, isExpired, stageTip } =
+                calculateDynamicShelfLife(
+                  rawShelf,
+                  scanTimestamp,
+                  fruitName,
+                  entry.result?.analysis,
+                );
 
               const cloudUrl = entry.firestoreId
                 ? cloudImageById[entry.firestoreId]
@@ -224,6 +244,9 @@ export default function ReminderScreen() {
                 name: fruitName,
                 daysLeft: label,
                 remainingDaysNum: remainingDays,
+                targetTimestampMs,
+                stageColor,
+                isExpired,
                 storageTip: stageTip || getStorageTipByFruit(fruitName),
                 imageUri: resolvedUri,
                 mode: entry.mode,
@@ -445,9 +468,19 @@ export default function ReminderScreen() {
 
                   {/* Badge Waktu Sisa Hari */}
                   <View style={styles.timeBadge}>
-                    <Ionicons name="time-outline" size={14} color="#C8201B" />
+                    <Ionicons name="time-outline" size={14} color={item.stageColor || "#C8201B"} />
                     <Text style={styles.timeBadgeText}>{item.daysLeft}</Text>
                   </View>
+                  {typeof item.targetTimestampMs === "number" && (
+                    <View style={{ marginBottom: 4 }}>
+                      <LiveCountdownBadge
+                        targetTimestampMs={item.targetTimestampMs}
+                        accentColor={item.stageColor || "#C8201B"}
+                        isExpired={Boolean(item.isExpired)}
+                        compact
+                      />
+                    </View>
+                  )}
 
                   {/* Tips Penyimpanan */}
                   <Text style={styles.storageTip} numberOfLines={2}>
