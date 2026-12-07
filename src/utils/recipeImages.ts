@@ -12,10 +12,29 @@ const RECIPE_MENU_IMAGES = {
   pudding: require("../../assets/images/recipes/pudding.jpg"),
 };
 
-const CACHE_KEY = "@freshia_recipe_photo_cache_v1";
+const CACHE_KEY = "@freshia_recipe_photo_cache_v2";
 const memoryPhotoCache = new Map<string, string | null>();
 const inflightRequests = new Map<string, Promise<string | null>>();
 let storageHydrated = false;
+
+// Antrean konkurensi (maks 3 request bersamaan) agar 36 kartu resep tidak memicu HTTP 429 rate-limit
+const MAX_CONCURRENT = 3;
+let activeCount = 0;
+const waitQueue: (() => void)[] = [];
+
+async function runWithConcurrencyLimit<T>(fn: () => Promise<T>): Promise<T> {
+  if (activeCount >= MAX_CONCURRENT) {
+    await new Promise<void>((resolve) => waitQueue.push(resolve));
+  }
+  activeCount++;
+  try {
+    return await fn();
+  } finally {
+    activeCount--;
+    const next = waitQueue.shift();
+    if (next) next();
+  }
+}
 
 const FRUIT_EN_MAP: [string, string][] = [
   ["buah naga", "dragon fruit"],
@@ -145,13 +164,13 @@ export function getRecipeMenuImage(
 }
 
 /**
- * Menerjemahkan judul resep Bahasa Indonesia + nama buah ke query pencarian foto kuliner akurat.
+ * Menerjemahkan judul resep Bahasa Indonesia + nama buah ke query pencarian foto kuliner spesifik.
  */
 export function buildRecipePhotoQuery(
   title: string,
   fruitName?: string,
   kategori?: string,
-): string {
+): { primary: string; secondary: string } {
   const combined = `${title || ""} ${fruitName || ""}`.toLowerCase();
 
   let fruitEn = "";
@@ -162,19 +181,19 @@ export function buildRecipePhotoQuery(
     }
   }
 
-  let dishEn = kategori === "minuman" ? "fruit juice drink" : "fruit dessert";
+  let dishEn = kategori === "minuman" ? "juice drink" : "fruit dessert";
   if (combined.includes("smoothie") || combined.includes("shake") || combined.includes("lassi")) {
     dishEn = "smoothie";
   } else if (combined.includes("infused") || combined.includes("detox")) {
     dishEn = "infused water";
   } else if (combined.includes("jus") || combined.includes("juice") || combined.includes("mocktail") || combined.includes("es ")) {
-    dishEn = "juice glass";
+    dishEn = "juice";
   } else if (combined.includes("salad") || combined.includes("rujak") || combined.includes("asinan")) {
     dishEn = "fruit salad";
   } else if (combined.includes("selai") || combined.includes("jam") || combined.includes("marmalade")) {
-    dishEn = "jam";
+    dishEn = fruitEn === "orange" ? "marmalade" : "jam";
   } else if (combined.includes("oat") || combined.includes("granola") || combined.includes("parfait")) {
-    dishEn = "overnight oats";
+    dishEn = "oatmeal bowl";
   } else if (combined.includes("pancake") || combined.includes("waffle")) {
     dishEn = "pancake";
   } else if (combined.includes("pai") || combined.includes("pie") || combined.includes("tart")) {
@@ -185,8 +204,17 @@ export function buildRecipePhotoQuery(
     dishEn = "pudding";
   }
 
-  if (dishEn === "banana bread") return "banana bread";
-  return `${fruitEn ? `${fruitEn} ` : ""}${dishEn}`.trim();
+  const primary =
+    dishEn === "banana bread"
+      ? "banana bread"
+      : `${fruitEn ? `${fruitEn} ` : ""}${dishEn}`.trim();
+
+  // Query cadangan tetap mempertahankan buah aslinya agar misal "dragon fruit jam" jatuh ke "dragon fruit bowl" bukan selai raspberry
+  const secondary = fruitEn
+    ? `${fruitEn} ${kategori === "minuman" ? "drink" : "dessert bowl"}`
+    : dishEn;
+
+  return { primary, secondary };
 }
 
 async function hydrateCacheFromStorage() {
@@ -210,7 +238,7 @@ async function persistCacheToStorage() {
     const obj: Record<string, string> = {};
     let count = 0;
     for (const [k, v] of memoryPhotoCache.entries()) {
-      if (typeof v === "string" && count < 100) {
+      if (typeof v === "string" && count < 120) {
         obj[k] = v;
         count++;
       }
@@ -219,20 +247,79 @@ async function persistCacheToStorage() {
   } catch {}
 }
 
+async function searchOpenverse(query: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5500);
+  try {
+    const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=5&category=photograph`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const results: any[] = Array.isArray(data?.results) ? data.results : [];
+    const hit = results.find((item) => {
+      const thumb = item?.thumbnail || item?.url;
+      const titleLower = String(item?.title || "").toLowerCase();
+      return (
+        typeof thumb === "string" &&
+        thumb.startsWith("http") &&
+        !/(logo|icon|map|diagram|vector|clipart)/i.test(titleLower)
+      );
+    });
+    return hit ? String(hit.thumbnail || hit.url) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function searchWikimedia(query: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&format=json&origin=*&gsrsearch=${encodeURIComponent(`${query} filetype:bitmap`)}`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const pages: any[] = Object.values(data?.query?.pages || {});
+    const matched = pages.find((p) => {
+      const info = p?.imageinfo?.[0];
+      const titleLower = String(p?.title || "").toLowerCase();
+      return (
+        info?.thumburl &&
+        /image\/(jpeg|jpg|png|webp)/i.test(String(info.mime || "")) &&
+        !/(logo|icon|diagram|map|flag|drawing|vector)/i.test(titleLower)
+      );
+    });
+    return matched?.imageinfo?.[0]?.thumburl || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
- * Mencari foto online yang sesuai dengan nama menu & buahnya melalui Wikimedia Commons API
- * (gratis tanpa API key, di-cache di memori & AsyncStorage, otomatis fallback ke foto lokal saat offline).
+ * Mencari foto online spesifik sesuai buah & menu resep:
+ * 1. Openverse API (antrean maks 3 concurrent agar bebas 429)
+ * 2. Fallback query buah spesifik (mis. "dragon fruit dessert bowl")
+ * 3. Fallback Wikimedia Commons
+ * 4. Offline fallback ke aset lokal di RecipeImage.tsx
  */
 export async function fetchOnlineRecipePhoto(
   title: string,
   fruitName?: string,
   kategori?: string,
 ): Promise<string | null> {
-  const query = buildRecipePhotoQuery(title, fruitName, kategori);
+  const { primary, secondary } = buildRecipePhotoQuery(
+    title,
+    fruitName,
+    kategori,
+  );
   await hydrateCacheFromStorage();
 
-  if (memoryPhotoCache.has(query)) {
-    return memoryPhotoCache.get(query) ?? null;
+  if (memoryPhotoCache.has(primary)) {
+    return memoryPhotoCache.get(primary) ?? null;
   }
 
   if (
@@ -243,43 +330,28 @@ export async function fetchOnlineRecipePhoto(
     return null;
   }
 
-  const existing = inflightRequests.get(query);
+  const existing = inflightRequests.get(primary);
   if (existing) return existing;
 
-  const task = (async () => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+  const task = runWithConcurrencyLimit(async () => {
     try {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&format=json&origin=*&gsrsearch=${encodeURIComponent(`${query} filetype:bitmap`)}`;
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) return null;
-      const data: any = await res.json();
-      const pages: any[] = Object.values(data?.query?.pages || {});
-
-      const matched = pages.find((p) => {
-        const info = p?.imageinfo?.[0];
-        const titleLower = String(p?.title || "").toLowerCase();
-        return (
-          info?.thumburl &&
-          /image\/(jpeg|jpg|png|webp)/i.test(String(info.mime || "")) &&
-          !/(logo|icon|diagram|map|flag|drawing|vector)/i.test(titleLower)
-        );
-      });
-
-      const foundUrl: string | null = matched?.imageinfo?.[0]?.thumburl || null;
-      memoryPhotoCache.set(query, foundUrl);
+      let foundUrl = await searchOpenverse(primary);
+      if (!foundUrl && secondary !== primary) {
+        foundUrl = await searchOpenverse(secondary);
+      }
+      if (!foundUrl) {
+        foundUrl = await searchWikimedia(primary);
+      }
       if (foundUrl) {
+        memoryPhotoCache.set(primary, foundUrl);
         void persistCacheToStorage();
       }
       return foundUrl;
-    } catch {
-      return null;
     } finally {
-      clearTimeout(timeoutId);
-      inflightRequests.delete(query);
+      inflightRequests.delete(primary);
     }
-  })();
+  });
 
-  inflightRequests.set(query, task);
+  inflightRequests.set(primary, task);
   return task;
 }
