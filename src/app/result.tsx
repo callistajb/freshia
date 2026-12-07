@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -374,7 +375,7 @@ export default function ResultScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, "/(tabs)/scanner")}
           activeOpacity={0.8}
         >
           <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
@@ -502,7 +503,7 @@ export default function ResultScreen() {
                 <TouchableOpacity
                   style={[styles.retryScanButton, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#C8201B" }]}
                   activeOpacity={0.85}
-                  onPress={() => router.back()}
+                  onPress={() => safeGoBack(router, "/(tabs)/scanner")}
                 >
                   <Text style={[styles.retryScanButtonText, { color: "#C8201B" }]}>Scan Lagi</Text>
                 </TouchableOpacity>
@@ -523,7 +524,7 @@ export default function ResultScreen() {
               <TouchableOpacity
                 style={styles.retryScanButton}
                 activeOpacity={0.85}
-                onPress={() => router.back()}
+                onPress={() => safeGoBack(router, "/(tabs)/scanner")}
               >
                 <Text style={styles.retryScanButtonText}>Scan Ulang Buah</Text>
               </TouchableOpacity>

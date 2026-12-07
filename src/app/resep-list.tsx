@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -446,7 +447,7 @@ export default function ResepListScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, "/(tabs)/resep")}
           activeOpacity={0.75}
         >
           <Ionicons name="chevron-back" size={26} color="#FFFFFF" />

@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -143,7 +144,7 @@ export default function ResepDetailScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, "/(tabs)/resep")}
           activeOpacity={0.75}
         >
           <Ionicons name="chevron-back" size={26} color="#FFFFFF" />

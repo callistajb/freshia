@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
@@ -223,7 +224,7 @@ export default function EditProfileScreen() {
       await setDoc(doc(db, "users", user.uid), userPayload, { merge: true });
 
       showMessage("Berhasil", "Informasi personal berhasil diperbarui.");
-      router.back();
+      safeGoBack(router, "/(tabs)/profile");
     } catch (error: any) {
       showMessage(
         "Gagal Menyimpan",
@@ -242,7 +243,7 @@ export default function EditProfileScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, "/(tabs)/profile")}
           activeOpacity={0.75}
         >
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />

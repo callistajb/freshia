@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -71,7 +72,7 @@ export default function ChangePasswordScreen() {
       await updatePassword(user, newPassword);
 
       showMessage("Berhasil", "Kata sandi akun berhasil diperbarui.");
-      router.back();
+      safeGoBack(router, "/(tabs)/profile");
     } catch (error: any) {
       let msg = "Gagal memperbarui kata sandi.";
       if (
@@ -98,7 +99,7 @@ export default function ChangePasswordScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, "/(tabs)/profile")}
           activeOpacity={0.75}
         >
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -127,7 +128,7 @@ export default function ChangePasswordScreen() {
               </Text>
               <TouchableOpacity
                 style={styles.primaryButton}
-                onPress={() => router.back()}
+                onPress={() => safeGoBack(router, "/(tabs)/profile")}
                 activeOpacity={0.85}
               >
                 <Text style={styles.primaryButtonText}>Kembali ke Profil</Text>

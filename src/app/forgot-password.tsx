@@ -1,3 +1,4 @@
+import { safeGoBack } from "../utils/navigation";
 import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
 import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
 import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
@@ -67,7 +68,7 @@ export default function ForgotPasswordScreen() {
 
       if (Platform.OS !== "web") {
         Alert.alert("Email Terkirim", successText, [
-          { text: "OK", onPress: () => router.back() },
+          { text: "OK", onPress: () => safeGoBack(router, "/signin") },
         ]);
       }
     } catch (error: any) {
@@ -102,7 +103,7 @@ export default function ForgotPasswordScreen() {
         >
           <View style={styles.header}>
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => safeGoBack(router, "/signin")}
               style={styles.backButton}
               activeOpacity={0.7}
             >
@@ -171,7 +172,7 @@ export default function ForgotPasswordScreen() {
           {/* Kembali ke Sign In */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>Ingat kata sandi Anda? </Text>
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity onPress={() => safeGoBack(router, "/signin")}>
               <Text style={styles.footerLink}>Masuk di sini</Text>
             </TouchableOpacity>
           </View>
