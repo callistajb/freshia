@@ -1,7 +1,9 @@
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApps, initializeApp } from "firebase/app";
+import * as firebaseAuth from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { Platform } from "react-native";
 
 // Konfigurasi publik Firebase Client SDK dibaca dari environment (.env / EAS Env)
 // Keamanan akses data tetap ditegakkan melalui Firebase Auth ID Token & firestore.rules
@@ -29,14 +31,30 @@ if (!process.env.EXPO_PUBLIC_FIREBASE_API_KEY) {
   );
 }
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase (aman terhadap Fast Refresh)
+const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
 
 // Database Firestore
 export const db = getFirestore(app);
 
-// Authentication
-export const auth = getAuth(app);
+// Authentication dengan persistence AsyncStorage di Native (Android/iOS) agar sesi login tidak hilang
+let authInstance: firebaseAuth.Auth;
+if (Platform.OS !== "web") {
+  try {
+    const getRNPersistence = (firebaseAuth as any).getReactNativePersistence;
+    authInstance =
+      typeof getRNPersistence === "function"
+        ? firebaseAuth.initializeAuth(app, {
+            persistence: getRNPersistence(AsyncStorage),
+          })
+        : firebaseAuth.getAuth(app);
+  } catch {
+    authInstance = firebaseAuth.getAuth(app);
+  }
+} else {
+  authInstance = firebaseAuth.getAuth(app);
+}
+export const auth = authInstance;
 
 // Storage
 export const storage = getStorage(app);

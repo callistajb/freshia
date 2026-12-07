@@ -1,3 +1,4 @@
+import { evaluateFruitLifecycle } from "../../utils/fruitLifecycle";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -30,37 +31,26 @@ export interface ReminderItem {
 const calculateDynamicShelfLife = (
   rawShelfLife: string,
   scanDateMs: number,
+  fruitName = "Buah",
+  analysis?: any,
 ): { label: string; remainingDays: number } => {
-  const match = String(rawShelfLife || "").match(/(\d+)/);
-  if (!match) {
-    return { label: rawShelfLife || "Segera konsumsi", remainingDays: 1 };
+  const lc = evaluateFruitLifecycle({
+    fruitName,
+    freshnessPercentage: Number(analysis?.freshnessPercentage ?? 70),
+    rawShelfLife,
+    ripenessStage: analysis?.ripenessStage,
+    daysToRipe: analysis?.daysToRipe,
+    daysToSpoil: analysis?.daysToSpoil,
+    scanTimestampMs: scanDateMs,
+  });
+
+  if (lc.isExpired) {
+    return { label: lc.countdownText, remainingDays: 0 };
   }
-
-  const initialDays = parseInt(match[1], 10);
-  const now = new Date();
-  const scanDate = new Date(scanDateMs);
-
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  ).getTime();
-  const startOfScanDay = new Date(
-    scanDate.getFullYear(),
-    scanDate.getMonth(),
-    scanDate.getDate(),
-  ).getTime();
-
-  const elapsedDays = Math.max(
-    0,
-    Math.floor((startOfToday - startOfScanDay) / (1000 * 60 * 60 * 24)),
-  );
-  const remaining = Math.max(0, initialDays - elapsedDays);
-
-  if (remaining === 0) {
-    return { label: "Hari ini terakhir", remainingDays: 0 };
+  if (lc.stage === "unripe") {
+    return { label: lc.countdownText, remainingDays: lc.daysToRipeRemaining };
   }
-  return { label: `${remaining} hari lagi`, remainingDays: remaining };
+  return { label: lc.countdownText, remainingDays: lc.daysToSpoilRemaining };
 };
 
 export default function HomeScreen() {
@@ -151,6 +141,8 @@ export default function HomeScreen() {
               const { label, remainingDays } = calculateDynamicShelfLife(
                 rawShelf,
                 scanTimestamp,
+                fruitName,
+                entry.result?.analysis,
               );
 
               return {
@@ -213,6 +205,8 @@ export default function HomeScreen() {
             const { label, remainingDays } = calculateDynamicShelfLife(
               rawShelf,
               scanMs,
+              fruitName,
+              data.analysis,
             );
 
             return {
