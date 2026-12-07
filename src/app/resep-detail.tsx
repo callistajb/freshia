@@ -16,7 +16,7 @@ import {
 import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
 import { RecipeImage } from "../components/RecipeImage";
-import { saveRecipe, isRecipeSaved, deleteRecipe } from "../services/firestoreService";
+import { isRecipeBookmarked, toggleRecipeBookmark } from "../utils/recipeBookmarks";
 
 export interface RecipeDetailItem {
   id: string;
@@ -71,56 +71,51 @@ export default function ResepDetailScreen() {
     Record<number, boolean>
   >({});
   const [isSaved, setIsSaved] = useState(false);
-  const [savedDocId, setSavedDocId] = useState<string | null>(null);
   const [savingRecipe, setSavingRecipe] = useState(false);
 
-  // Check if recipe is already saved when screen loads
+  // Cek status bookmark dari cache offline (@freshia_saved_recipes) saat layar dibuka
   useEffect(() => {
+    let active = true;
     const checkSaved = async () => {
-      const userId = auth.currentUser?.uid;
-      if (!userId) return;
+      const userId = auth.currentUser?.uid || null;
       try {
-        const result = await isRecipeSaved(userId, recipe.title, recipe.fruitName);
-        if (result.saved) {
-          setIsSaved(true);
-          setSavedDocId(result.docId || null);
-        }
+        const result = await isRecipeBookmarked(
+          userId,
+          recipe.title,
+          recipe.fruitName,
+        );
+        if (active) setIsSaved(result.saved);
       } catch {}
     };
-    checkSaved();
+    void checkSaved();
+    return () => {
+      active = false;
+    };
   }, [recipe.title, recipe.fruitName]);
 
   const handleToggleSaveRecipe = async () => {
-    const userId = auth.currentUser?.uid;
-    if (!userId) {
-      if (Platform.OS === "web") {
-        window.alert("Silakan login terlebih dahulu untuk menyimpan resep.");
-      } else {
-        Alert.alert("Login Diperlukan", "Silakan login terlebih dahulu untuk menyimpan resep.");
-      }
-      return;
-    }
     setSavingRecipe(true);
     try {
-      if (isSaved && savedDocId) {
-        await deleteRecipe(savedDocId);
-        setIsSaved(false);
-        setSavedDocId(null);
+      const userId = auth.currentUser?.uid || null;
+      const res = await toggleRecipeBookmark(userId, {
+        title: recipe.title,
+        subtitle: recipe.subtitle,
+        fruitName: recipe.fruitName,
+        prepTime: recipe.prepTime,
+        difficulty: recipe.difficulty,
+        calories: recipe.calories,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        imageUri: recipe.imageUri,
+      });
+      setIsSaved(res.saved);
+      const msg = res.saved
+        ? "Resep berhasil di-bookmark dan dapat diakses secara offline di halaman Profile."
+        : "Resep dihapus dari daftar bookmark.";
+      if (Platform.OS === "web") {
+        window.alert(msg);
       } else {
-        const docId = await saveRecipe({
-          userId,
-          title: recipe.title,
-          subtitle: recipe.subtitle,
-          fruitName: recipe.fruitName,
-          prepTime: recipe.prepTime,
-          difficulty: recipe.difficulty,
-          calories: recipe.calories,
-          ingredients: recipe.ingredients,
-          steps: recipe.steps,
-          imageUri: recipe.imageUri,
-        });
-        setIsSaved(true);
-        setSavedDocId(docId);
+        Alert.alert(res.saved ? "Resep Tersimpan" : "Bookmark Dihapus", msg);
       }
     } catch (err) {
       console.warn("Gagal menyimpan resep:", err);

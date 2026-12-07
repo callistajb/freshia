@@ -257,10 +257,25 @@ export const getUserScanHistory = async (
 export const saveRecipe = async (
   recipe: Omit<SavedRecipe, "id" | "savedAt">,
 ): Promise<string> => {
-  const docRef = await addDoc(collection(db, COLLECTIONS.SAVED_RECIPES), {
-    ...recipe,
+  const cleanPayload: Record<string, any> = {
+    userId: recipe.userId,
+    title: recipe.title,
+    subtitle: recipe.subtitle ?? "",
+    fruitName: recipe.fruitName ?? "Buah",
+    prepTime: recipe.prepTime ?? "15 Menit",
+    difficulty: recipe.difficulty ?? "Mudah",
+    calories: recipe.calories ?? "180 kkal",
+    ingredients: Array.isArray(recipe.ingredients) ? recipe.ingredients : [],
+    steps: Array.isArray(recipe.steps) ? recipe.steps : [],
     savedAt: serverTimestamp(),
-  });
+  };
+  if (typeof recipe.imageUri === "string" && recipe.imageUri.trim() !== "") {
+    cleanPayload.imageUri = recipe.imageUri;
+  }
+  const docRef = await addDoc(
+    collection(db, COLLECTIONS.SAVED_RECIPES),
+    cleanPayload,
+  );
   return docRef.id;
 };
 

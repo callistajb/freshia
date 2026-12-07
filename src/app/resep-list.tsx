@@ -215,6 +215,16 @@ export default function ResepListScreen() {
     params.fruit ? [params.fruit] : [],
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "fastest" | "easiest">("default");
+  const [excludedTools, setExcludedTools] = useState<string[]>([]);
+
+  const toggleExcludedTool = (toolId: string) => {
+    setExcludedTools((prev) =>
+      prev.includes(toolId)
+        ? prev.filter((t) => t !== toolId)
+        : [...prev, toolId],
+    );
+  };
   const [aiGeneratedByFruit, setAiGeneratedByFruit] = useState<
     Record<string, RecipeDetailItem[]>
   >({});
@@ -414,19 +424,59 @@ export default function ResepListScreen() {
     });
 
     const kw = searchQuery.trim().toLowerCase();
-    if (!kw) return combined;
-    return combined.filter(
-      (r) =>
-        r.title.toLowerCase().includes(kw) ||
-        r.subtitle.toLowerCase().includes(kw) ||
-        r.fruitName.toLowerCase().includes(kw),
-    );
+    let result = kw
+      ? combined.filter(
+          (r) =>
+            r.title.toLowerCase().includes(kw) ||
+            r.subtitle.toLowerCase().includes(kw) ||
+            r.fruitName.toLowerCase().includes(kw),
+        )
+      : combined;
+
+    // Filter alat masak yang tidak dimiliki pengguna
+    if (excludedTools.length > 0) {
+      const toolPatterns: Record<string, RegExp> = {
+        oven: /oven|panggang|bake|pai|cake/i,
+        blender: /blender|haluskan|smoothie|jus|juice/i,
+        airfryer: /airs*fryer/i,
+        kompor: /kompor|masak|rebus|kukus|panaskan|api kecil|wajan|panci/i,
+      };
+      result = result.filter((r) => {
+        const fullText = `${r.title} ${r.subtitle} ${r.ingredients.join(" ")} ${r.steps.join(" ")}`;
+        return !excludedTools.some((tool) => toolPatterns[tool]?.test(fullText));
+      });
+    }
+
+    // Urutkan berdasarkan kecepatan waktu atau kemudahan memasak
+    if (sortBy === "fastest") {
+      const parseMin = (t: string) => {
+        const m = String(t || "").match(/(\d+)/);
+        return m ? parseInt(m[1], 10) : 999;
+      };
+      result = [...result].sort(
+        (a, b) => parseMin(a.prepTime) - parseMin(b.prepTime),
+      );
+    } else if (sortBy === "easiest") {
+      const rank = (d: string) => {
+        const s = (d || "").toLowerCase();
+        if (s.includes("mudah")) return 1;
+        if (s.includes("sedang")) return 2;
+        return 3;
+      };
+      result = [...result].sort(
+        (a, b) => rank(a.difficulty) - rank(b.difficulty),
+      );
+    }
+
+    return result;
   }, [
     selectedFruits,
     allAvailableFruits,
     aiGeneratedByFruit,
     kategori,
     searchQuery,
+    excludedTools,
+    sortBy,
   ]);
 
   const openRecipeDetail = (item: RecipeDetailItem) => {
@@ -653,6 +703,116 @@ export default function ResepListScreen() {
                 </View>
               </View>
 
+              {/* Filter Urutkan (Waktu / Kemudahan) & Alat yang Tidak Dimiliki */}
+              <View
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: "#EFE2E2",
+                  padding: 12,
+                  marginBottom: 14,
+                  gap: 10,
+                }}
+              >
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: "700",
+                      color: "#8E1612",
+                      marginBottom: 6,
+                    }}
+                  >
+                    Urutkan Resep:
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {(
+                      [
+                        { id: "default", label: "Rekomendasi" },
+                        { id: "fastest", label: "Tercepat (Waktu)" },
+                        { id: "easiest", label: "Termudah Dimasak" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = sortBy === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          activeOpacity={0.8}
+                          onPress={() => setSortBy(opt.id)}
+                          style={{
+                            paddingVertical: 5,
+                            paddingHorizontal: 10,
+                            borderRadius: 14,
+                            backgroundColor: active ? "#C8201B" : "#FFF5F5",
+                            borderWidth: 1,
+                            borderColor: active ? "#C8201B" : "#E8D4D4",
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: "600",
+                              color: active ? "#FFFFFF" : "#7A302E",
+                            }}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: "700",
+                      color: "#8E1612",
+                      marginBottom: 6,
+                    }}
+                  >
+                    Alat yang Tidak Dimiliki (Sembunyikan Resep):
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {[
+                      { id: "airfryer", label: "Tanpa Air Fryer" },
+                      { id: "oven", label: "Tanpa Oven" },
+                      { id: "blender", label: "Tanpa Blender" },
+                      { id: "kompor", label: "Tanpa Kompor" },
+                    ].map((tool) => {
+                      const active = excludedTools.includes(tool.id);
+                      return (
+                        <TouchableOpacity
+                          key={tool.id}
+                          activeOpacity={0.8}
+                          onPress={() => toggleExcludedTool(tool.id)}
+                          style={{
+                            paddingVertical: 5,
+                            paddingHorizontal: 10,
+                            borderRadius: 14,
+                            backgroundColor: active ? "#8E1612" : "#F8F4F4",
+                            borderWidth: 1,
+                            borderColor: active ? "#8E1612" : "#E0D6D6",
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: "600",
+                              color: active ? "#FFFFFF" : "#5A4E4E",
+                            }}
+                          >
+                            {active ? "✓ " : ""}{tool.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
               {/* Ringkasan Jumlah Resep yang Ditampilkan */}
               <View style={styles.resultHeaderRow}>
                 <Text style={styles.resultCountText}>
@@ -692,6 +852,8 @@ export default function ResepListScreen() {
                     onPress={() => {
                       setSearchQuery("");
                       setSelectedFruits([]);
+                      setSortBy("default");
+                      setExcludedTools([]);
                     }}
                   >
                     <Ionicons name="refresh" size={18} color="#FFFFFF" />

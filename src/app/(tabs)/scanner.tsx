@@ -105,7 +105,9 @@ export default function ScannerScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   // State Estimasi Skala Otomatis oleh AI (jumlah, berat, & dimensi wadah; tetap bisa diedit user)
+  const [inputTypeBisnis, setInputTypeBisnis] = useState<"dimensi" | "satuan">("dimensi");
   const [isEstimatingScale, setIsEstimatingScale] = useState(false);
+  const [scaleErrorNote, setScaleErrorNote] = useState<string | null>(null);
   const [isManualScaleEdited, setIsManualScaleEdited] = useState(false);
   const manualEditedRef = useRef(false);
   const [aiScaleEstimate, setAiScaleEstimate] = useState<{
@@ -139,6 +141,7 @@ export default function ScannerScreen() {
     }
     setIsEstimatingScale(true);
     setAiScaleEstimate(null);
+    setScaleErrorNote(null);
     manualEditedRef.current = false;
     setIsManualScaleEdited(false);
     try {
@@ -152,13 +155,18 @@ export default function ScannerScreen() {
 
       if (res?.isFruit) {
         setAiScaleEstimate(res);
-        // Isi otomatis HANYA jika user belum mulai mengetik manual
         if (!manualEditedRef.current) {
           applyAiScaleValues(res);
         }
+      } else {
+        setScaleErrorNote(
+          "AI belum dapat memperkirakan skala/jumlah buah secara otomatis. Silakan isi manual atau gunakan tombol Analisis langsung.",
+        );
       }
     } catch {
-      // Abaikan diam-diam jika offline / sibuk — user tetap bebas input manual
+      setScaleErrorNote(
+        "Estimasi skala otomatis sedang sibuk/offline — silakan isi dimensi wadah, berat, atau jumlah buah secara manual.",
+      );
     } finally {
       setIsEstimatingScale(false);
     }
@@ -285,6 +293,7 @@ export default function ScannerScreen() {
     setJumlahBuah("");
     setInputTypePribadi("jumlah");
     setAiScaleEstimate(null);
+    setScaleErrorNote(null);
     setIsEstimatingScale(false);
     setIsManualScaleEdited(false);
     manualEditedRef.current = false;
@@ -459,7 +468,9 @@ export default function ScannerScreen() {
             mode: selectedMode,
             parameters:
               selectedMode === "Bisnis"
-                ? { panjang, lebar, tinggi }
+                ? inputTypeBisnis === "satuan"
+                  ? { berat, jumlahBuah }
+                  : { panjang, lebar, tinggi }
                 : { berat, jumlahBuah },
           });
 
@@ -825,7 +836,7 @@ export default function ScannerScreen() {
           </View>
 
           {/* Banner Status Auto-Estimasi Skala AI (Bisa Diedit Manual) */}
-          {capturedPhoto && selectedMode && (isEstimatingScale || aiScaleEstimate) && (
+          {capturedPhoto && selectedMode && (isEstimatingScale || aiScaleEstimate || scaleErrorNote) && (
             <View style={styles.aiScaleBanner}>
               {isEstimatingScale ? (
                 <View style={styles.aiScaleRow}>
@@ -857,13 +868,126 @@ export default function ScannerScreen() {
                     </TouchableOpacity>
                   )}
                 </View>
+              ) : scaleErrorNote ? (
+                <View style={styles.aiScaleRow}>
+                  <Ionicons name="information-circle-outline" size={16} color="#9A1B17" />
+                  <Text style={styles.aiScaleText}>{scaleErrorNote}</Text>
+                </View>
               ) : null}
             </View>
           )}
 
+          {/* Feedback Khusus Mode Bisnis Jika AI Mendeteksi Hanya Sedikit Buah (1-3 buah) */}
+          {capturedPhoto &&
+            selectedMode === "Bisnis" &&
+            aiScaleEstimate &&
+            aiScaleEstimate.estimatedCount > 0 &&
+            aiScaleEstimate.estimatedCount <= 3 && (
+              <View
+                style={{
+                  width: "100%",
+                  backgroundColor: "#FFF6E5",
+                  borderWidth: 1,
+                  borderColor: "#F2D096",
+                  borderRadius: 12,
+                  padding: 10,
+                  marginBottom: 12,
+                  gap: 6,
+                }}
+              >
+                <Text style={{ fontSize: 11.5, color: "#7A4A00", lineHeight: 16 }}>
+                  AI mendeteksi hanya ~{aiScaleEstimate.estimatedCount} buah (bukan
+                  skala krat/palet besar). Anda bisa beralih ke Mode Pribadi atau
+                  tetap lanjut di Mode Bisnis memakai opsi Berat / Jumlah di bawah.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSelectedMode("Pribadi")}
+                  activeOpacity={0.8}
+                  style={{
+                    alignSelf: "flex-start",
+                    backgroundColor: "#C8201B",
+                    paddingVertical: 5,
+                    paddingHorizontal: 12,
+                    borderRadius: 14,
+                  }}
+                >
+                  <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700" }}>
+                    Pindah ke Mode Pribadi
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
           {/* Input Dinamis Berdasarkan Mode Sesuai Figma */}
           {selectedMode === "Bisnis" && (
-            <View style={styles.dimensionRow}>
+            <View style={{ width: "100%" }}>
+              <View style={styles.inputToggleRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.inputTogglePill,
+                    inputTypeBisnis === "dimensi" && styles.inputTogglePillActive,
+                  ]}
+                  onPress={() => setInputTypeBisnis("dimensi")}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.inputToggleText,
+                      inputTypeBisnis === "dimensi" && styles.inputToggleTextActive,
+                    ]}
+                  >
+                    Dimensi Krat (P×L×T)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.inputTogglePill,
+                    inputTypeBisnis === "satuan" && styles.inputTogglePillActive,
+                  ]}
+                  onPress={() => setInputTypeBisnis("satuan")}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.inputToggleText,
+                      inputTypeBisnis === "satuan" && styles.inputToggleTextActive,
+                    ]}
+                  >
+                    Berat / Jumlah Buah
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {inputTypeBisnis === "satuan" ? (
+                <View style={{ gap: 8, marginBottom: 10 }}>
+                  <TextInput
+                    style={styles.weightInput}
+                    placeholder="Jumlah buah (cth: 3)"
+                    placeholderTextColor="#A0A0A0"
+                    keyboardType="numeric"
+                    value={jumlahBuah}
+                    maxLength={4}
+                    onChangeText={(t) => {
+                      manualEditedRef.current = true;
+                      setIsManualScaleEdited(true);
+                      setJumlahBuah(t.replace(/[^0-9]/g, ""));
+                    }}
+                  />
+                  <TextInput
+                    style={styles.weightInput}
+                    placeholder="Estimasi berat (cth: 500g atau 2kg)"
+                    placeholderTextColor="#A0A0A0"
+                    value={berat}
+                    maxLength={15}
+                    onChangeText={(t) => {
+                      manualEditedRef.current = true;
+                      setIsManualScaleEdited(true);
+                      setBerat(t.replace(/[^0-9.gGkKrRaAmMsS\s]/g, ""));
+                    }}
+                  />
+                </View>
+              ) : (
+                <View style={styles.dimensionRow}>
               <View style={styles.dimensionCol}>
                 <Text style={styles.inputLabel}>Panjang</Text>
                 <TextInput
@@ -914,6 +1038,8 @@ export default function ScannerScreen() {
                   }}
                 />
               </View>
+            </View>
+              )}
             </View>
           )}
 

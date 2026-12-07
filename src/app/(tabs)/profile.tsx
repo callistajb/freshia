@@ -27,6 +27,11 @@ import {
   View,
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
+import { RecipeImage } from "../../components/RecipeImage";
+import {
+  loadAllUserBookmarks,
+  type LocalBookmarkedRecipe,
+} from "../../utils/recipeBookmarks";
 import {
   ensureCollectionsInitialized,
   submitFeedback,
@@ -57,6 +62,9 @@ export default function ProfileScreen() {
     "Pribadi",
   );
   const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [bookmarkedRecipes, setBookmarkedRecipes] = useState<
+    LocalBookmarkedRecipe[]
+  >([]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -109,6 +117,12 @@ export default function ProfileScreen() {
         }
       } catch {}
     }
+
+    // Muat resep yang di-bookmark (tersedia offline & sinkron cloud)
+    try {
+      const savedList = await loadAllUserBookmarks(currentUid || null);
+      setBookmarkedRecipes(savedList);
+    } catch {}
 
     // Muat preferensi tersimpan
     try {
@@ -479,6 +493,72 @@ export default function ProfileScreen() {
             </View>
             <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
           </TouchableOpacity>
+
+          {/* Bagian Resep Tersimpan (Bookmark Offline & Online) */}
+          <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
+            Resep Tersimpan ({bookmarkedRecipes.length})
+          </Text>
+
+          {bookmarkedRecipes.length === 0 ? (
+            <View
+              style={{
+                backgroundColor: "#FFF5F5",
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: "#F2D5D5",
+                padding: 14,
+                marginBottom: 14,
+              }}
+            >
+              <Text style={{ fontSize: 12, color: "#7A6A6A", lineHeight: 18 }}>
+                Belum ada resep yang di-bookmark. Ketuk ikon bookmark di halaman
+                detail resep agar bisa dibuka kembali kapan saja termasuk saat
+                offline.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ gap: 10, marginBottom: 14 }}>
+              {bookmarkedRecipes.slice(0, 6).map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.menuItem, { marginBottom: 0 }]}
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/resep-detail",
+                      params: { recipeData: JSON.stringify(item) },
+                    })
+                  }
+                >
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 12,
+                      overflow: "hidden",
+                      marginRight: 12,
+                      backgroundColor: "#FCECEC",
+                    }}
+                  >
+                    <RecipeImage
+                      title={item.title}
+                      fruitName={item.fruitName}
+                      style={{ width: "100%", height: "100%" }}
+                    />
+                  </View>
+                  <View style={styles.menuTextGroup}>
+                    <Text style={styles.menuText} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.menuSubText} numberOfLines={1}>
+                      {item.fruitName} • {item.prepTime} • {item.difficulty}
+                    </Text>
+                  </View>
+                  <Ionicons name="bookmark" size={18} color="#C8201B" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           {/* Bagian Preferensi Aplikasi */}
           <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
