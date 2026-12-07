@@ -678,9 +678,10 @@ const styles = StyleSheet.create({
   emptyReminderBox: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    height: 68,
+    minHeight: 68,
     justifyContent: "center",
     alignItems: "center",
+    paddingVertical: 16,
     paddingHorizontal: 16,
   },
   emptyReminderText: {
