@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { evaluateFruitLifecycle } from "../utils/fruitLifecycle";
-import { getRecipeMenuImage } from "../utils/recipeImages";
+import { RecipeImage } from "../components/RecipeImage";
 
 interface AnalysisData {
   freshnessPercentage: number;
@@ -779,10 +779,10 @@ export default function ResultScreen() {
                       onPress={() => handleOpenRecipeRecommendation(item.title)}
                     >
                       <View style={styles.recipeThumbBox}>
-                        <Image
-                          source={getRecipeMenuImage(item.title)}
+                        <RecipeImage
+                          title={item.title}
+                          fruitName={fruitName}
                           style={styles.recipeThumbImg}
-                          resizeMode="cover"
                         />
                       </View>
 

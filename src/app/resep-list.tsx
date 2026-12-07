@@ -17,7 +17,7 @@ import {
 import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
 import { authorizedPost } from "../utils/apiClient";
-import { getRecipeMenuImage } from "../utils/recipeImages";
+import { RecipeImage } from "../components/RecipeImage";
 
 export interface RecipeDetailItem {
   id: string;
@@ -708,10 +708,11 @@ export default function ResepListScreen() {
                     onPress={() => openRecipeDetail(item)}
                   >
                     <View style={styles.recipeThumbBox}>
-                      <Image
-                        source={getRecipeMenuImage(item.title, kategori)}
+                      <RecipeImage
+                        title={item.title}
+                        fruitName={item.fruitName}
+                        kategori={kategori}
                         style={styles.recipeThumbImage}
-                        resizeMode="cover"
                       />
                     </View>
 

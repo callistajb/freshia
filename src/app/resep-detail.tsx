@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { auth } from "../firebaseConfig";
-import { getRecipeMenuImage } from "../utils/recipeImages";
+import { RecipeImage } from "../components/RecipeImage";
 import { saveRecipe, isRecipeSaved, deleteRecipe } from "../services/firestoreService";
 
 export interface RecipeDetailItem {
@@ -174,10 +174,10 @@ export default function ResepDetailScreen() {
           {/* Kartu Hero Gambar & Judul Resep */}
           <View style={styles.heroCard}>
             <View style={styles.heroImageBox}>
-              <Image
-                source={getRecipeMenuImage(recipe.title)}
+              <RecipeImage
+                title={recipe.title}
+                fruitName={recipe.fruitName}
                 style={styles.heroImage}
-                resizeMode="cover"
               />
             </View>
 
