@@ -895,7 +895,7 @@ export default function ScannerScreen() {
                   gap: 6,
                 }}
               >
-                <Text style={{ fontSize: 11.5, color: "#7A4A00", lineHeight: 16 }}>
+                <Text style={{ fontSize: 11.5, color: "#7A4A00", lineHeight: 16, fontFamily: "Poppins_400Regular" }}>
                   AI mendeteksi hanya ~{aiScaleEstimate.estimatedCount} buah (bukan
                   skala krat/palet besar). Anda bisa beralih ke Mode Pribadi atau
                   tetap lanjut di Mode Bisnis memakai opsi Berat / Jumlah di bawah.
@@ -911,7 +911,7 @@ export default function ScannerScreen() {
                     borderRadius: 14,
                   }}
                 >
-                  <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700" }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700", fontFamily: "Poppins_700Bold" }}>
                     Pindah ke Mode Pribadi
                   </Text>
                 </TouchableOpacity>
@@ -1240,12 +1240,14 @@ const styles = StyleSheet.create({
   },
   aiScaleText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#7A1815",
     flexShrink: 1,
   },
   aiScaleResetText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#C8201B",
     textDecorationLine: "underline",
@@ -1263,6 +1265,7 @@ const styles = StyleSheet.create({
   },
   permissionTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginTop: 14,
@@ -1270,6 +1273,7 @@ const styles = StyleSheet.create({
   },
   permissionDesc: {
     fontSize: 13.5,
+    fontFamily: "Poppins_400Regular",
     color: "#555555",
     textAlign: "center",
     lineHeight: 20,
@@ -1285,6 +1289,7 @@ const styles = StyleSheet.create({
   permissionButtonText: {
     color: "#FFFFFF",
     fontSize: 14,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   galleryFallbackBtn: {
@@ -1294,6 +1299,7 @@ const styles = StyleSheet.create({
   galleryFallbackText: {
     color: "#9A1B17",
     fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     textDecorationLine: "underline",
   },
@@ -1336,12 +1342,14 @@ const styles = StyleSheet.create({
   },
   scanTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 4,
   },
   scanSubtitle: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#F2F2F7",
     marginBottom: 18,
   },
@@ -1395,6 +1403,7 @@ const styles = StyleSheet.create({
   },
   galleryMiniText: {
     fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#9A1B17",
   },
@@ -1409,6 +1418,7 @@ const styles = StyleSheet.create({
   },
   retakeText: {
     fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#1C1C1E",
   },
@@ -1446,6 +1456,7 @@ const styles = StyleSheet.create({
   },
   emptyPreviewText: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#9A1B17",
     textAlign: "center",
     marginTop: 8,
@@ -1455,6 +1466,7 @@ const styles = StyleSheet.create({
   /* Mode Bisnis / Pribadi */
   modeQuestion: {
     fontSize: 13.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginBottom: 10,
@@ -1480,11 +1492,13 @@ const styles = StyleSheet.create({
   },
   modePillText: {
     fontSize: 12.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#A0A0A0",
   },
   modePillTextActive: {
     color: "#9A1B17",
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 
@@ -1499,6 +1513,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 12,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginBottom: 6,
@@ -1511,6 +1526,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 14,
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -1525,6 +1541,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 16,
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -1553,11 +1570,13 @@ const styles = StyleSheet.create({
   },
   inputToggleText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#A0A0A0",
   },
   inputToggleTextActive: {
     color: "#9A1B17",
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   quantityChipsRow: {
@@ -1580,11 +1599,13 @@ const styles = StyleSheet.create({
   },
   quantityChipText: {
     fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#A0A0A0",
   },
   quantityChipTextActive: {
     color: "#9A1B17",
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 
@@ -1605,6 +1626,7 @@ const styles = StyleSheet.create({
   analyzeButtonText: {
     color: "#FFFFFF",
     fontSize: 14,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 });

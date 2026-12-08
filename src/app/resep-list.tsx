@@ -719,6 +719,7 @@ export default function ResepListScreen() {
                   <Text
                     style={{
                       fontSize: 11.5,
+                      fontFamily: "Poppins_700Bold",
                       fontWeight: "700",
                       color: "#8E1612",
                       marginBottom: 6,
@@ -752,6 +753,7 @@ export default function ResepListScreen() {
                           <Text
                             style={{
                               fontSize: 11,
+                              fontFamily: "Poppins_600SemiBold",
                               fontWeight: "600",
                               color: active ? "#FFFFFF" : "#7A302E",
                             }}
@@ -768,6 +770,7 @@ export default function ResepListScreen() {
                   <Text
                     style={{
                       fontSize: 11.5,
+                      fontFamily: "Poppins_700Bold",
                       fontWeight: "700",
                       color: "#8E1612",
                       marginBottom: 6,
@@ -800,6 +803,7 @@ export default function ResepListScreen() {
                           <Text
                             style={{
                               fontSize: 11,
+                              fontFamily: "Poppins_600SemiBold",
                               fontWeight: "600",
                               color: active ? "#FFFFFF" : "#5A4E4E",
                             }}
@@ -817,7 +821,7 @@ export default function ResepListScreen() {
               <View style={styles.resultHeaderRow}>
                 <Text style={styles.resultCountText}>
                   Menampilkan{" "}
-                  <Text style={{ fontWeight: "700", color: "#9A1B17" }}>
+                  <Text style={{ fontWeight: "700", color: "#9A1B17", fontFamily: "Poppins_700Bold" }}>
                     {displayedRecipes.length} resep
                   </Text>{" "}
                   {selectedFruits.length > 0
@@ -945,6 +949,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     textAlign: "center",
@@ -975,6 +980,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginTop: 12,
@@ -983,6 +989,7 @@ const styles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     textAlign: "center",
     lineHeight: 18,
@@ -1000,6 +1007,7 @@ const styles = StyleSheet.create({
   scanNowText: {
     color: "#FFFFFF",
     fontSize: 13.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   searchBox: {
@@ -1019,6 +1027,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13.5,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -1043,17 +1052,20 @@ const styles = StyleSheet.create({
   },
   selectionTitle: {
     fontSize: 13.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
   },
   resetFilterText: {
     fontSize: 12,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#C8201B",
     textDecorationLine: "underline",
   },
   selectionSubtitle: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     marginBottom: 10,
   },
@@ -1080,6 +1092,7 @@ const styles = StyleSheet.create({
   },
   quickFilterText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
   },
@@ -1112,6 +1125,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_500Medium",
     fontWeight: "500",
     color: "#555555",
   },
@@ -1128,6 +1142,7 @@ const styles = StyleSheet.create({
   },
   resultCountText: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#555555",
     flex: 1,
   },
@@ -1138,6 +1153,7 @@ const styles = StyleSheet.create({
   },
   aiInlineText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
   },
@@ -1153,6 +1169,7 @@ const styles = StyleSheet.create({
   },
   loadingTitle: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginTop: 14,
@@ -1204,6 +1221,7 @@ const styles = StyleSheet.create({
   },
   fruitTagText: {
     fontSize: 10.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
   },
@@ -1214,16 +1232,19 @@ const styles = StyleSheet.create({
   },
   timeTagText: {
     fontSize: 11,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
   },
   recipeTitle: {
     fontSize: 14.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginBottom: 3,
   },
   recipeSubtitle: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#555555",
     lineHeight: 16,
   },

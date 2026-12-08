@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
   },
   tabBarLabel: {
     fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     marginTop: 2,
   },

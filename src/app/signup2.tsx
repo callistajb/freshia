@@ -259,10 +259,21 @@ export default function SignUpStepTwoScreen() {
           </View>
 
           {/* Footer Masuk */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Sudah punya akun? </Text>
-            <TouchableOpacity onPress={() => router.push("/signin")}>
-              <Text style={styles.footerLink}>Masuk di sini</Text>
+          <View style={styles.footerSection}>
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Sudah punya akun? </Text>
+              <TouchableOpacity onPress={() => router.push("/signin")}>
+                <Text style={styles.footerLink}>Masuk di sini</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.privacyLink}
+              onPress={() => router.push("/privacy-policy")}
+              accessibilityRole="link"
+            >
+              <Text style={styles.privacyLinkText}>
+                Kebijakan Privasi & Dukungan
+              </Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -377,6 +388,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginTop: 32,
+  },
+  footerSection: {
+    alignItems: "center",
+  },
+  privacyLink: {
+    marginTop: 12,
+  },
+  privacyLinkText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontFamily: "Poppins_400Regular",
+    textDecorationLine: "underline",
   },
   footerText: {
     color: "#FFFFFF",

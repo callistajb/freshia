@@ -261,6 +261,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
   },
@@ -277,12 +278,14 @@ const styles = StyleSheet.create({
   },
   helperIntro: {
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 19,
     color: "#5C4B4B",
     marginBottom: 20,
   },
   label: {
     fontSize: 13,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     marginBottom: 6,
@@ -302,6 +305,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 14,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -317,6 +321,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   forgotLink: {
@@ -325,6 +330,7 @@ const styles = StyleSheet.create({
   },
   forgotLinkText: {
     fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#9A1B17",
     textDecorationLine: "underline",
@@ -338,6 +344,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: 17,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginTop: 12,
@@ -346,6 +353,7 @@ const styles = StyleSheet.create({
   },
   infoDesc: {
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     lineHeight: 19,
     color: "#5A3A38",
     textAlign: "center",

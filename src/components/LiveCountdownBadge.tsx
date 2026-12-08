@@ -86,21 +86,25 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
   label: {
     fontSize: 9.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#6E6565",
     marginTop: -1,
   },
   colon: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "800",
   },
   compactText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },

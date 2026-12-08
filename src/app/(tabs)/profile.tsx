@@ -510,7 +510,7 @@ export default function ProfileScreen() {
                 marginBottom: 14,
               }}
             >
-              <Text style={{ fontSize: 12, color: "#7A6A6A", lineHeight: 18 }}>
+              <Text style={{ fontSize: 12, color: "#7A6A6A", lineHeight: 18, fontFamily: "Poppins_400Regular" }}>
                 Belum ada resep yang di-bookmark. Ketuk ikon bookmark di halaman
                 detail resep agar bisa dibuka kembali kapan saja termasuk saat
                 offline.
@@ -661,6 +661,27 @@ export default function ProfileScreen() {
               <Text style={styles.menuText}>Beri Feedback</Text>
               <Text style={styles.menuSubText}>
                 Bantu kami meningkatkan Freshia
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.75}
+            onPress={() => router.push("/privacy-policy")}
+          >
+            <View style={styles.menuIconCircle}>
+              <Ionicons
+                name="document-text-outline"
+                size={24}
+                color="#9A1B17"
+              />
+            </View>
+            <View style={styles.menuTextGroup}>
+              <Text style={styles.menuText}>Privasi & Ketentuan Dukungan</Text>
+              <Text style={styles.menuSubText}>
+                Kebijakan data dan kontak tim pengembang
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#9A1B17" />

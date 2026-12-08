@@ -582,6 +582,7 @@ export default function ResultScreen() {
                 <Text
                   style={{
                     fontSize: 12,
+                    fontFamily: "Poppins_400Regular",
                     color: "#3A3A3C",
                     marginTop: 8,
                     lineHeight: 17,
@@ -609,6 +610,7 @@ export default function ResultScreen() {
                     <Text
                       style={{
                         fontSize: 11.5,
+                        fontFamily: "Poppins_600SemiBold",
                         fontWeight: "600",
                         color: "#4A3A3A",
                       }}
@@ -634,6 +636,7 @@ export default function ResultScreen() {
                   <Text
                     style={{
                       fontSize: 10.5,
+                      fontFamily: "Poppins_700Bold",
                       fontWeight: "700",
                       color: "#666666",
                       marginBottom: 6,
@@ -661,6 +664,7 @@ export default function ResultScreen() {
                           <Text
                             style={{
                               fontSize: 11,
+                              fontFamily: "Poppins_700Bold",
                               fontWeight: "700",
                               color: active ? "#FFFFFF" : "#6E5A5A",
                             }}
@@ -717,6 +721,7 @@ export default function ResultScreen() {
                         <Text
                           style={{
                             fontSize: 10,
+                            fontFamily: "Poppins_700Bold",
                             fontWeight: "700",
                             color: "#9A1B17",
                             marginBottom: 2,
@@ -844,6 +849,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
   },
@@ -882,6 +888,7 @@ const styles = StyleSheet.create({
   modeBannerText: {
     color: "#FFFFFF",
     fontSize: 14,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 
@@ -919,10 +926,12 @@ const styles = StyleSheet.create({
   },
   fruitNameLabel: {
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
   },
   fruitNameValue: {
+    fontFamily: "Poppins_500Medium",
     fontWeight: "500",
     color: "#1C1C1E",
   },
@@ -950,11 +959,13 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#1C1C1E",
   },
   bigPercentText: {
     fontSize: 28,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "800",
     color: "#1C1C1E",
     marginBottom: 8,
@@ -967,6 +978,7 @@ const styles = StyleSheet.create({
   },
   statusBadgeText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   circleGauge: {
@@ -980,6 +992,7 @@ const styles = StyleSheet.create({
   },
   circleGaugeText: {
     fontSize: 20,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 
@@ -1003,6 +1016,7 @@ const styles = StyleSheet.create({
   },
   notFruitTitle: {
     fontSize: 15.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 6,
@@ -1010,6 +1024,7 @@ const styles = StyleSheet.create({
   },
   notFruitDesc: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
     textAlign: "center",
     lineHeight: 18,
@@ -1024,6 +1039,7 @@ const styles = StyleSheet.create({
   retryScanButtonText: {
     color: "#FFFFFF",
     fontSize: 13,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 
@@ -1045,12 +1061,14 @@ const styles = StyleSheet.create({
   },
   shelfLabel: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
     marginBottom: 2,
   },
   shelfValue: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "800",
     color: "#1C1C1E",
   },
@@ -1074,6 +1092,7 @@ const styles = StyleSheet.create({
   },
   dollarSymbol: {
     fontSize: 11,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#C8201B",
   },
@@ -1097,11 +1116,13 @@ const styles = StyleSheet.create({
   },
   profitLabel: {
     fontSize: 11,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
     marginBottom: 4,
   },
   profitValue: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "800",
     color: "#1C1C1E",
   },
@@ -1137,12 +1158,14 @@ const styles = StyleSheet.create({
   },
   recipeItemTitle: {
     fontSize: 13,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginBottom: 2,
   },
   recipeItemSub: {
     fontSize: 11,
+    fontFamily: "Poppins_400Regular",
     color: "#555555",
     lineHeight: 15,
   },

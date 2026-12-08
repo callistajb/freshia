@@ -1,9 +1,10 @@
+import "../global.css";
 import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
 import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
 import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
 import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
+import { useFonts } from "@expo-google-fonts/poppins";
 import { Stack } from "expo-router";
-import { useFonts } from "expo-font";
 import { Platform } from "react-native";
 
 export default function RootLayout() {
@@ -38,6 +39,7 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="reminder" />
       <Stack.Screen name="result" />
+      <Stack.Screen name="privacy-policy" />
     </Stack>
   );
 }

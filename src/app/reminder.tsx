@@ -519,6 +519,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 19,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     textAlign: "center",
@@ -564,6 +565,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontSize: 14.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     textAlign: "center",
@@ -571,6 +573,7 @@ const styles = StyleSheet.create({
   },
   summarySubtitle: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
     textAlign: "center",
   },
@@ -597,6 +600,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
     marginBottom: 6,
@@ -604,6 +608,7 @@ const styles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     textAlign: "center",
     lineHeight: 18,
@@ -618,6 +623,7 @@ const styles = StyleSheet.create({
   scanNowButtonText: {
     color: "#FFFFFF",
     fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
 
@@ -661,6 +667,7 @@ const styles = StyleSheet.create({
   },
   fruitName: {
     fontSize: 15.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
   },
@@ -673,6 +680,7 @@ const styles = StyleSheet.create({
   detailButtonText: {
     color: "#FFFFFF",
     fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
   timeBadge: {
@@ -688,11 +696,13 @@ const styles = StyleSheet.create({
   },
   timeBadgeText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
   },
   storageTip: {
     fontSize: 11.5,
+    fontFamily: "Poppins_400Regular",
     color: "#333333",
     lineHeight: 16,
   },

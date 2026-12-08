@@ -417,6 +417,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
   },
@@ -466,6 +467,7 @@ const styles = StyleSheet.create({
   },
   changePhotoHint: {
     fontSize: 12,
+    fontFamily: "Poppins_400Regular",
     color: "#7A6A6A",
     marginTop: 8,
   },
@@ -476,6 +478,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#8E1612",
     marginBottom: 6,
@@ -494,6 +497,7 @@ const styles = StyleSheet.create({
   },
   verifyBadgeText: {
     fontSize: 10.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   verifyBadgeTextGood: {
@@ -521,6 +525,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 14,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
@@ -531,6 +536,7 @@ const styles = StyleSheet.create({
   },
   verifyActionText: {
     fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
     textDecorationLine: "underline",
@@ -546,6 +552,7 @@ const styles = StyleSheet.create({
   saveButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
 });

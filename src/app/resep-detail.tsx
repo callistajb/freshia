@@ -308,6 +308,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 19,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
     textAlign: "center",
@@ -368,11 +369,13 @@ const styles = StyleSheet.create({
   },
   fruitBadgeText: {
     fontSize: 11.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
   },
   recipeTitle: {
     fontSize: 18,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     textAlign: "center",
@@ -380,6 +383,7 @@ const styles = StyleSheet.create({
   },
   recipeSubtitle: {
     fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     textAlign: "center",
     lineHeight: 18,
@@ -405,11 +409,13 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 11,
+    fontFamily: "Poppins_400Regular",
     color: "#666666",
     marginTop: 3,
   },
   metaValue: {
     fontSize: 12.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#1C1C1E",
     marginTop: 1,
@@ -430,6 +436,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15.5,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#9A1B17",
   },
@@ -444,6 +451,7 @@ const styles = StyleSheet.create({
   ingredientText: {
     flex: 1,
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     lineHeight: 18,
   },
@@ -469,11 +477,13 @@ const styles = StyleSheet.create({
   stepNumberText: {
     color: "#FFFFFF",
     fontSize: 12,
+    fontFamily: "Poppins_700Bold",
     fontWeight: "700",
   },
   stepText: {
     flex: 1,
     fontSize: 13,
+    fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     lineHeight: 19,
   },
