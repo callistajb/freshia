@@ -26,6 +26,7 @@ export interface FruitReminder {
   remainingDaysNum: number;
   scanTimestampMs?: number;
   targetTimestampMs?: number;
+  stage?: "unripe" | "ripe" | "overripe" | "spoiled";
   stageColor?: string;
   isExpired?: boolean;
   storageTip: string;
@@ -44,6 +45,7 @@ const calculateDynamicShelfLife = (
   label: string;
   remainingDays: number;
   targetTimestampMs: number;
+  stage: "unripe" | "ripe" | "overripe" | "spoiled";
   stageColor: string;
   isExpired: boolean;
   stageTip?: string;
@@ -63,6 +65,7 @@ const calculateDynamicShelfLife = (
       label: lc.countdownText,
       remainingDays: 0,
       targetTimestampMs: 0,
+      stage: lc.stage,
       stageColor: lc.stageColor,
       isExpired: true,
       stageTip: "Jangan dikonsumsi — olah jadi Eco-Enzyme (3:1:10) atau Pupuk Kompos!",
@@ -73,6 +76,7 @@ const calculateDynamicShelfLife = (
       label: lc.countdownText,
       remainingDays: lc.daysToRipeRemaining,
       targetTimestampMs: lc.targetTimestampMs,
+      stage: lc.stage,
       stageColor: lc.stageColor,
       isExpired: false,
       stageTip: "Simpan di suhu ruang dalam kantong kertas agar matang merata",
@@ -82,6 +86,7 @@ const calculateDynamicShelfLife = (
     label: lc.countdownText,
     remainingDays: lc.daysToSpoilRemaining,
     targetTimestampMs: lc.targetTimestampMs,
+    stage: lc.stage,
     stageColor: lc.stageColor,
     isExpired: false,
   };
@@ -172,7 +177,7 @@ export default function ReminderScreen() {
             ? data.timestamp.toDate().getTime()
             : Date.now();
           const rawShelf = String(data.analysis?.shelfLife || "3 hari");
-          const { label, remainingDays, targetTimestampMs, stageColor, isExpired, stageTip } =
+          const { label, remainingDays, targetTimestampMs, stage, stageColor, isExpired, stageTip } =
             calculateDynamicShelfLife(rawShelf, scanMs, fruitName, data.analysis);
 
           return {
@@ -182,6 +187,7 @@ export default function ReminderScreen() {
             remainingDaysNum: remainingDays,
             scanTimestampMs: scanMs,
             targetTimestampMs,
+            stage,
             stageColor,
             isExpired,
             storageTip: stageTip || getStorageTipByFruit(fruitName),
@@ -225,7 +231,7 @@ export default function ReminderScreen() {
                 entry.result?.analysis?.shelfLife || "3 hari",
               );
               const scanTimestamp = Number(entry.id) || Date.now();
-              const { label, remainingDays, targetTimestampMs, stageColor, isExpired, stageTip } =
+              const { label, remainingDays, targetTimestampMs, stage, stageColor, isExpired, stageTip } =
                 calculateDynamicShelfLife(
                   rawShelf,
                   scanTimestamp,
@@ -248,6 +254,7 @@ export default function ReminderScreen() {
                 remainingDaysNum: remainingDays,
                 scanTimestampMs: scanTimestamp,
                 targetTimestampMs,
+                stage,
                 stageColor,
                 isExpired,
                 storageTip: stageTip || getStorageTipByFruit(fruitName),
@@ -298,8 +305,15 @@ export default function ReminderScreen() {
     }, [loadReminders]),
   );
 
-  // Hitung jumlah buah yang kritis (<= 3 hari lagi)
-  const urgentCount = reminders.filter((r) => r.remainingDaysNum <= 3).length;
+  // Hitung hanya buah yang benar-benar kritis (busuk, terlalu matang, atau <= 1 hari lagi & bukan mentah)
+  const urgentCount = reminders.filter(
+    (r) =>
+      r.isExpired ||
+      r.stage === "spoiled" ||
+      r.stage === "overripe" ||
+      (r.stage !== "unripe" && r.remainingDaysNum <= 1),
+  ).length;
+  const allFresh = isReminderEnabled && reminders.length > 0 && urgentCount === 0;
 
   return (
     <View style={styles.root}>
@@ -328,36 +342,54 @@ export default function ReminderScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Banner Ringkasan Buah Akan Segera Busuk */}
-          <View style={styles.summaryBanner}>
+          {/* Banner Ringkasan Status Buah Dinamis */}
+          <View
+            style={[
+              styles.summaryBanner,
+              allFresh && { backgroundColor: "#E9F8ED" },
+            ]}
+          >
             {/* Karakter Kiri */}
             <View style={styles.characterBadge}>
               <MaterialCommunityIcons
-                name="food-apple"
+                name={allFresh ? "check-circle" : "food-apple"}
                 size={34}
-                color="#C8201B"
+                color={allFresh ? "#2E9E47" : "#C8201B"}
               />
             </View>
 
             <View style={styles.summaryTextBox}>
-              <Text style={styles.summaryTitle}>
+              <Text
+                style={[
+                  styles.summaryTitle,
+                  allFresh && { color: "#1E7E34" },
+                ]}
+              >
                 {!isReminderEnabled
                   ? "Reminder Buah Dinonaktifkan"
-                  : `${urgentCount > 0 ? urgentCount : reminders.length} buah akan segera busuk`}
+                  : reminders.length === 0
+                    ? "Belum ada buah dipantau"
+                    : urgentCount > 0
+                      ? `${urgentCount} buah perlu segera diolah`
+                      : "Semua buahmu masih aman!"}
               </Text>
               <Text style={styles.summarySubtitle}>
                 {!isReminderEnabled
                   ? "Aktifkan kembali di halaman Profil untuk memantau masa simpan"
-                  : "Segera konsumsi agar tidak terbuang!"}
+                  : reminders.length === 0
+                    ? "Scan buah pertamamu untuk mulai memantau masa simpan."
+                    : urgentCount > 0
+                      ? "Segera konsumsi atau olah agar tidak terbuang!"
+                      : `${reminders.length} buah sedang dipantau — belum ada yang mendekati busuk.`}
               </Text>
             </View>
 
             {/* Karakter Kanan */}
             <View style={styles.characterBadge}>
               <MaterialCommunityIcons
-                name="food-apple-outline"
+                name={allFresh ? "leaf" : "food-apple-outline"}
                 size={34}
-                color="#9A1B17"
+                color={allFresh ? "#2E9E47" : "#9A1B17"}
               />
             </View>
           </View>
