@@ -25,6 +25,34 @@ import {
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
 import { resolveUserAvatar } from "../../utils/avatarSync";
+import { evaluateFruitLifecycle } from "../../utils/fruitLifecycle";
+
+const computeEffectiveFreshness = (
+  rawPct: number,
+  fruitName: string,
+  analysis: any,
+  scanTimestampMs?: number,
+): number => {
+  const pct = Math.min(100, Math.max(0, Number(rawPct ?? 0)));
+  const lower = fruitName.toLowerCase();
+  const isOffline =
+    Boolean(analysis?.isOfflinePending) || lower.includes("(offline)");
+  const isNotFruit = pct === 0 && (lower === "buah" || lower === "unknown");
+  if (isOffline || isNotFruit || !scanTimestampMs) return pct;
+
+  const lc = evaluateFruitLifecycle({
+    fruitName,
+    freshnessPercentage: pct,
+    rawShelfLife: String(analysis?.shelfLife || "3 hari"),
+    ripenessStage: analysis?.ripenessStage,
+    daysToRipe: analysis?.daysToRipe,
+    daysToSpoil: analysis?.daysToSpoil,
+    scanTimestampMs,
+  });
+  if (lc.isExpired) return 0;
+  if (lc.stage === "overripe") return Math.min(pct, 38);
+  return pct;
+};
 
 export interface ScanHistoryItem {
   id: string;
@@ -90,14 +118,22 @@ export default function HistoryScreen() {
                 !currentUid || !entry.userId || entry.userId === currentUid,
             )
             .map((entry: any) => {
-              const pct = Number(
+              const rawPct = Number(
                 entry.result?.analysis?.freshnessPercentage ?? 0,
+              );
+              const fruitName = String(entry.result?.label || "Buah");
+              const tsMs = Number(entry.id) || undefined;
+              const pct = computeEffectiveFreshness(
+                rawPct,
+                fruitName,
+                entry.result?.analysis,
+                tsMs,
               );
               const rawMode = String(entry.mode || "Pribadi");
               return {
                 id: String(entry.id),
                 firestoreId: entry.firestoreId,
-                fruitName: String(entry.result?.label || "Buah"),
+                fruitName,
                 dateTime: String(entry.date || "-"),
                 mode:
                   rawMode === "Bisnis" || rawMode === "Mode Bisnis"
@@ -105,7 +141,7 @@ export default function HistoryScreen() {
                     : "Mode Pribadi",
                 freshnessPercent: pct,
                 status: pct >= 50 ? "diproses" : "butuh_perhatian",
-                scanTimestampMs: Number(entry.id) || undefined,
+                scanTimestampMs: tsMs,
                 imageUri: entry.image,
                 analysis: entry.result?.analysis,
               };
@@ -142,7 +178,19 @@ export default function HistoryScreen() {
 
         const cloudItems: ScanHistoryItem[] = sortedDocs.map((docSnap) => {
           const data = docSnap.data();
-          const pct = Number(data.analysis?.freshnessPercentage ?? 0);
+          const rawPct = Number(data.analysis?.freshnessPercentage ?? 0);
+          const fruitName = String(data.label || "Buah");
+          const tsMs = data.timestamp?.toDate
+            ? data.timestamp.toDate().getTime()
+            : data.timestamp
+              ? new Date(data.timestamp).getTime()
+              : undefined;
+          const pct = computeEffectiveFreshness(
+            rawPct,
+            fruitName,
+            data.analysis,
+            tsMs,
+          );
           const rawMode = String(data.mode || "Pribadi");
 
           let formattedDate = "-";
@@ -167,7 +215,7 @@ export default function HistoryScreen() {
           return {
             id: docSnap.id,
             firestoreId: docSnap.id,
-            fruitName: String(data.label || "Buah"),
+            fruitName,
             dateTime: formattedDate,
             mode:
               rawMode === "Bisnis" || rawMode === "Mode Bisnis"
@@ -175,7 +223,7 @@ export default function HistoryScreen() {
                 : "Mode Pribadi",
             freshnessPercent: pct,
             status: pct >= 50 ? "diproses" : "butuh_perhatian",
-            scanTimestampMs: data.timestamp?.toDate ? data.timestamp.toDate().getTime() : (data.timestamp ? new Date(data.timestamp).getTime() : undefined),
+            scanTimestampMs: tsMs,
             imageUri: data.imageUrl,
             analysis: data.analysis,
           };
