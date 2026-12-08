@@ -231,7 +231,14 @@ export default function HomeScreen() {
       }
     }
 
-    items.sort((a, b) => a.remainingDaysNum - b.remainingDaysNum);
+    // Prioritaskan buah aktif yang masih layak makan/perlu segera diolah (sisa hari terkecil dulu), baru buah yang sudah kedaluwarsa (paling baru dulu)
+    items.sort((a, b) => {
+      const aExpired = a.remainingDaysNum <= 0;
+      const bExpired = b.remainingDaysNum <= 0;
+      if (aExpired !== bExpired) return aExpired ? 1 : -1;
+      if (!aExpired) return a.remainingDaysNum - b.remainingDaysNum;
+      return (b.scanTimestampMs || 0) - (a.scanTimestampMs || 0);
+    });
     setReminders(items.slice(0, 3));
   }, []);
 
