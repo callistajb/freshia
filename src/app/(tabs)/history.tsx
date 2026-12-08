@@ -34,6 +34,7 @@ export interface ScanHistoryItem {
   mode: "Mode Bisnis" | "Mode Pribadi";
   freshnessPercent: number; // Contoh: 90 atau 15
   status: "diproses" | "butuh_perhatian";
+  scanTimestampMs?: number;
   imageUri?: string;
   analysis?: {
     freshnessPercentage: number;
@@ -104,6 +105,7 @@ export default function HistoryScreen() {
                     : "Mode Pribadi",
                 freshnessPercent: pct,
                 status: pct >= 50 ? "diproses" : "butuh_perhatian",
+                scanTimestampMs: Number(entry.id) || undefined,
                 imageUri: entry.image,
                 analysis: entry.result?.analysis,
               };
@@ -173,6 +175,7 @@ export default function HistoryScreen() {
                 : "Mode Pribadi",
             freshnessPercent: pct,
             status: pct >= 50 ? "diproses" : "butuh_perhatian",
+            scanTimestampMs: data.timestamp?.toDate ? data.timestamp.toDate().getTime() : (data.timestamp ? new Date(data.timestamp).getTime() : undefined),
             imageUri: data.imageUrl,
             analysis: data.analysis,
           };
@@ -558,6 +561,7 @@ export default function HistoryScreen() {
                         mode:
                           item.mode === "Mode Bisnis" ? "Bisnis" : "Pribadi",
                         imageUri: item.imageUri || "",
+                        scanTimestamp: item.scanTimestampMs ? String(item.scanTimestampMs) : "",
                         analysis: item.analysis
                           ? JSON.stringify(item.analysis)
                           : "",

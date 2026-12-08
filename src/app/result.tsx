@@ -95,6 +95,10 @@ export default function ResultScreen() {
   });
 
   useEffect(() => {
+    const incomingTs = Number(params.scanTimestamp || params.id);
+    if (!Number.isNaN(incomingTs) && incomingTs > 1_000_000_000_000) {
+      setScanTimestampMs(incomingTs);
+    }
     // 1 & 2. Sinkronisasi params / fallback AsyncStorage (@freshia_history) secara asinkron
     const loadFromLocalHistory = async () => {
       if (params.analysis) {
@@ -196,6 +200,7 @@ export default function ResultScreen() {
     params.detection,
     params.mode,
     params.imageUri,
+    params.scanTimestamp,
     params.analysis,
   ]);
 
@@ -264,7 +269,7 @@ export default function ResultScreen() {
     };
   };
 
-  const freshnessMeta = getFreshnessMeta(percent, isNotFruit, isOfflinePending);
+  // freshnessMeta dihitung setelah lifecycle dievaluasi di bawah agar konsisten saat buah busuk/simulasi
 
   // Memecah estimasi harga jual & keuntungan untuk Mode Bisnis
   const parseBusinessValues = (rawSalvage: string) => {
@@ -333,6 +338,24 @@ export default function ResultScreen() {
     scanTimestampMs,
     simulatedExtraDays,
   });
+
+  const displayPercent =
+    isOfflinePending || isNotFruit
+      ? percent
+      : lifecycle.isExpired
+        ? 0
+        : lifecycle.stage === "overripe"
+          ? Math.min(percent, 38)
+          : percent;
+
+  const freshnessMeta =
+    !isOfflinePending && !isNotFruit && lifecycle.isExpired
+      ? {
+          label: "Tidak Layak Makan",
+          color: "#9A1B17",
+          bgTint: "#FCE8E8",
+        }
+      : getFreshnessMeta(displayPercent, isNotFruit, isOfflinePending);
 
   // Saat hari simulasi diubah atau buah berstatus mentah/busuk, resep otomatis menyesuaikan fase siklus hidup
   const aiInitialRecipes = parseRecipeList(analysis.recipe);
@@ -449,7 +472,7 @@ export default function ResultScreen() {
               </View>
 
               <Text style={styles.bigPercentText}>
-                {isOfflinePending ? "--%" : `${percent}%`}
+                {isOfflinePending ? "--%" : `${displayPercent}%`}
               </Text>
 
               <View
@@ -476,7 +499,7 @@ export default function ResultScreen() {
               <Text
                 style={[styles.circleGaugeText, { color: freshnessMeta.color }]}
               >
-                {isOfflinePending ? "--%" : `${percent}%`}
+                {isOfflinePending ? "--%" : `${displayPercent}%`}
               </Text>
             </View>
           </View>

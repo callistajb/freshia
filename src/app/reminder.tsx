@@ -24,6 +24,7 @@ export interface FruitReminder {
   name: string;
   daysLeft: string;
   remainingDaysNum: number;
+  scanTimestampMs?: number;
   targetTimestampMs?: number;
   stageColor?: string;
   isExpired?: boolean;
@@ -179,6 +180,7 @@ export default function ReminderScreen() {
             name: fruitName,
             daysLeft: label,
             remainingDaysNum: remainingDays,
+            scanTimestampMs: scanMs,
             targetTimestampMs,
             stageColor,
             isExpired,
@@ -244,6 +246,7 @@ export default function ReminderScreen() {
                 name: fruitName,
                 daysLeft: label,
                 remainingDaysNum: remainingDays,
+                scanTimestampMs: scanTimestamp,
                 targetTimestampMs,
                 stageColor,
                 isExpired,
@@ -453,6 +456,7 @@ export default function ReminderScreen() {
                             detection: item.name,
                             mode: item.mode || "Pribadi",
                             imageUri: item.imageUri || "",
+                            scanTimestamp: item.scanTimestampMs ? String(item.scanTimestampMs) : "",
                             analysis: item.analysis
                               ? JSON.stringify(item.analysis)
                               : "",

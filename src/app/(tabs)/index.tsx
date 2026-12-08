@@ -23,6 +23,7 @@ export interface ReminderItem {
   name: string;
   daysLeft: string;
   remainingDaysNum: number;
+  scanTimestampMs?: number;
   imageUri?: string;
   mode?: string;
   analysis?: any;
@@ -150,6 +151,7 @@ export default function HomeScreen() {
                 name: fruitName,
                 daysLeft: label,
                 remainingDaysNum: remainingDays,
+                scanTimestampMs: scanTimestamp,
                 imageUri: entry.image,
                 mode: entry.mode,
                 analysis: entry.result?.analysis,
@@ -214,6 +216,7 @@ export default function HomeScreen() {
               name: fruitName,
               daysLeft: label,
               remainingDaysNum: remainingDays,
+              scanTimestampMs: scanMs,
               imageUri: data.imageUrl,
               mode: data.mode,
               analysis: data.analysis,
@@ -452,6 +455,7 @@ export default function HomeScreen() {
                           detection: item.name,
                           mode: item.mode || "Pribadi",
                           imageUri: item.imageUri || "",
+                          scanTimestamp: item.scanTimestampMs ? String(item.scanTimestampMs) : "",
                           analysis: item.analysis
                             ? JSON.stringify(item.analysis)
                             : "",
