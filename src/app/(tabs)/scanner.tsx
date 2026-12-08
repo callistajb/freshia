@@ -1,6 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as SystemUI from "expo-system-ui";
@@ -39,6 +40,34 @@ const computeImageFingerprint = (rawBase64: string): string => {
     hash2 = Math.imul(hash2, 16777619);
   }
   return `fp_${len}_${(hash1 >>> 0).toString(16)}_${(hash2 >>> 0).toString(16)}`;
+};
+
+// Kompres foto kamera/galeri menjadi maks lebar 640px (~45KB) agar upload ke AI cepat (< 2 detik) & tidak kena timeout/413
+const compressImageForAi = async (
+  uri: string,
+  fallbackBase64: string,
+): Promise<string> => {
+  try {
+    if (Platform.OS !== "web" && uri) {
+      const manipulated = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 640 } }],
+        {
+          compress: 0.55,
+          format: ImageManipulator.SaveFormat.JPEG,
+          base64: true,
+        },
+      );
+      if (manipulated.base64) {
+        return manipulated.base64.includes(",")
+          ? manipulated.base64.split(",")[1]
+          : manipulated.base64;
+      }
+    }
+  } catch (err) {
+    console.warn("Kompresi AI dilewati, memakai base64 asli:", err);
+  }
+  return fallbackBase64;
 };
 
 // Kompres gambar ke Base64 kecil agar permanen disimpan di AsyncStorage & Firestore (maks 1MB/dokumen)
@@ -151,7 +180,7 @@ export default function ScannerScreen() {
         formattedWeight: string;
         dimensionsCm: { panjang: number; lebar: number; tinggi: number };
         scaleSummary: string;
-      }>("/api/estimate-scale", { imageBase64: rawBase64 }, 10000);
+      }>("/api/estimate-scale", { imageBase64: rawBase64 }, 18000);
 
       if (res?.isFruit) {
         setAiScaleEstimate(res);
@@ -220,20 +249,21 @@ export default function ScannerScreen() {
         throw new Error("Gagal mendapatkan data gambar dari kamera.");
       }
 
-      const rawBase64 = photo.base64.includes(",")
+      const originalBase64 = photo.base64.includes(",")
         ? photo.base64.split(",")[1]
         : photo.base64;
+      const compactBase64 = await compressImageForAi(photo.uri, originalBase64);
 
       const persistentUri = await createPersistentThumbnail(
         photo.uri,
-        rawBase64,
+        compactBase64,
       );
 
       setCapturedPhoto({
         uri: persistentUri,
-        base64: rawBase64,
+        base64: compactBase64,
       });
-      void runAiScaleEstimation(rawBase64);
+      void runAiScaleEstimation(compactBase64);
     } catch (err: any) {
       console.error("Capture Error:", err);
       showAlert(
@@ -260,20 +290,21 @@ export default function ScannerScreen() {
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         if (asset.base64) {
-          const rawBase64 = asset.base64.includes(",")
+          const originalBase64 = asset.base64.includes(",")
             ? asset.base64.split(",")[1]
             : asset.base64;
+          const compactBase64 = await compressImageForAi(asset.uri, originalBase64);
 
           const persistentUri = await createPersistentThumbnail(
             asset.uri,
-            rawBase64,
+            compactBase64,
           );
 
           setCapturedPhoto({
             uri: persistentUri,
-            base64: rawBase64,
+            base64: compactBase64,
           });
-          void runAiScaleEstimation(rawBase64);
+          void runAiScaleEstimation(compactBase64);
         }
       }
     } catch (err) {
