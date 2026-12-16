@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.expo/
+.git/
+*.pdf
+*.docx
+*.pptx
+*.md
+*.mjs
+laporanpresentasi/
+test-evidence/
+~$*
