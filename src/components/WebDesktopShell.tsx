@@ -185,11 +185,7 @@ export function WebDesktopShell({ children }: WebDesktopShellProps) {
 
         {/* Sidebar Footer */}
         <View style={styles.sidebarFooter}>
-          <View style={styles.footerBadge}>
-            <Ionicons name="desktop-outline" size={14} color="#C8201B" />
-            <Text style={styles.footerBadgeText}>Mode Web Responsif</Text>
-          </View>
-          <Text style={styles.footerVersion}>Freshia Production v1.0.0</Text>
+          <Text style={styles.footerVersion}>Freshia v1.0.0</Text>
         </View>
       </View>
 
@@ -325,22 +321,6 @@ const styles = StyleSheet.create({
     borderTopColor: "#F2E6E6",
     paddingTop: 14,
     paddingHorizontal: 4,
-    gap: 6,
-  },
-  footerBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    backgroundColor: "#FFF2F2",
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-  },
-  footerBadgeText: {
-    fontSize: 11,
-    fontFamily: "Poppins_600SemiBold",
-    color: "#9A1B17",
   },
   footerVersion: {
     fontSize: 11,
