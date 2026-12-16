@@ -2,16 +2,18 @@
   "expo": {
     "name": "freshia",
     "slug": "freshia",
-    "owner": "sorye",
+    "owner": "callistajb",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "freshia",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.freshia.app",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.freshia.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -36,7 +38,7 @@
       [
         "expo-router",
         {
-          "origin": "https://c-callistajb-thig10-mwlvrw6zs1a4lfh1.on.expo.app"
+          "origin": "https://freshia.expo.app"
         }
       ],
       "expo-font",
@@ -47,6 +49,17 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "origin": "https://c-callistajb-thig10-mwlvrw6zs1a4lfh1.on.expo.app",
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3a1d4fb0-1d79-4402-ab0f-4f008a68255c"
+      }
     }
   }
 }

@@ -2,8 +2,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { auth } from "../firebaseConfig";
 
-const DEFAULT_PROD_API_ORIGIN =
-  "https://c-callistajb-thig10-mwlvrw6zs1a4lfh1.on.expo.app";
+const DEFAULT_PROD_API_ORIGIN = "https://freshia.expo.app";
 
 /**
  * Menentukan URL endpoint API secara otomatis pada Web, Expo Go (LAN / --tunnel),
