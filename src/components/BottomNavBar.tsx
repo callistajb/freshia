@@ -1,6 +1,13 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 export type BottomNavTab = "home" | "history" | "scanner" | "resep" | "profile";
 
@@ -14,6 +21,12 @@ interface BottomNavBarProps {
  */
 export function BottomNavBar({ activeTab }: BottomNavBarProps) {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+
+  // Di layar desktop/tablet web, navigasi sudah ditangani oleh Sidebar kiri
+  if (Platform.OS === "web" && width >= 900) {
+    return null;
+  }
 
   const navigateTo = (path: "/(tabs)" | "/(tabs)/history" | "/(tabs)/scanner" | "/(tabs)/resep" | "/(tabs)/profile") => {
     router.replace(path);

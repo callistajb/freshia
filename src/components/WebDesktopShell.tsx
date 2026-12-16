@@ -226,14 +226,17 @@ const styles = StyleSheet.create({
   brandLogoPill: {
     backgroundColor: "#C8201B",
     borderRadius: 16,
-    paddingVertical: 10,
+    height: 60,
     paddingHorizontal: 14,
-    alignItems: "flex-start",
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
     marginBottom: 8,
   },
   brandLogo: {
-    width: 106,
-    height: 36,
+    width: 150,
+    height: 54,
+    transform: [{ scale: 1.45 }],
   },
   brandTagline: {
     fontSize: 11.5,
