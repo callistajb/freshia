@@ -22,7 +22,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -37,7 +37,8 @@
       [
         "expo-router",
         {
-          "origin": "https://freshia.expo.app"
+          "origin": "https://freshia.expo.app",
+          "apiRoutes": true
         }
       ],
       "expo-font",
@@ -51,7 +52,7 @@
     },
     "extra": {
       "router": {
-        "origin": "https://c-callistajb-thig10-mwlvrw6zs1a4lfh1.on.expo.app",
+        "origin": "https://freshia.expo.app",
         "asyncRoutes": {
           "web": true
         }
