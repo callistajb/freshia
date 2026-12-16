@@ -25,6 +25,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
@@ -51,6 +52,8 @@ const HEADER_SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === "web" && width >= 900;
   const scrollY = useRef(new Animated.Value(0)).current;
   const [isHeaderCompact, setIsHeaderCompact] = useState(false);
   const [user, setUser] = useState<User | null>(auth.currentUser);
@@ -438,7 +441,14 @@ export default function ProfileScreen() {
       {/* Konten Scrollable di Bawah Collapsible Header */}
       <Animated.ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktopWeb && {
+            paddingHorizontal: 36,
+            paddingBottom: 56,
+            alignItems: "center",
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event(
@@ -455,6 +465,13 @@ export default function ProfileScreen() {
           },
         )}
       >
+        <View
+          style={
+            isDesktopWeb
+              ? { width: "100%", maxWidth: 860 }
+              : { width: "100%" }
+          }
+        >
         {/* Ringkasan Dampak Freshia */}
         <View style={styles.statsContainer}>
           <View style={styles.statBox}>
@@ -636,7 +653,7 @@ export default function ProfileScreen() {
           <View style={styles.menuTextGroup}>
             <Text style={styles.menuText}>Reminder Buah Hampir Busuk</Text>
             <Text style={styles.menuSubText}>
-              Notifikasi otomatis 24 jam & 12 jam sebelum busuk
+              Notifikasi saat matang (jika mentah), H-1 (24 jam), & 12 jam sebelum busuk
             </Text>
             {reminderEnabled && (
               <TouchableOpacity
@@ -769,6 +786,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
 
         <Text style={styles.versionText}>Freshia Production v1.0.0</Text>
+        </View>
       </Animated.ScrollView>
 
       {/* Collapsible Header Merah Responsif */}

@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
@@ -56,6 +57,8 @@ const calculateDynamicShelfLife = (
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === "web" && width >= 900;
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [customPhoto, setCustomPhoto] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
@@ -258,18 +261,34 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktopWeb && { paddingBottom: 44 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header Merah */}
-        <View style={styles.headerSection}>
-          {/* Top Bar: Logo Freshia & Foto Profil Kanan Atas */}
-          <View style={styles.topBar}>
-            <Image
-              source={require("../../../assets/images/freshia-logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
+        <View
+          style={[
+            styles.headerSection,
+            isDesktopWeb && {
+              paddingTop: 26,
+              paddingBottom: 44,
+              paddingHorizontal: 36,
+            },
+          ]}
+        >
+          {/* Top Bar: Logo Freshia (HP) & Foto Profil Kanan Atas */}
+          <View style={[styles.topBar, isDesktopWeb && { marginBottom: 8 }]}>
+            {!isDesktopWeb ? (
+              <Image
+                source={require("../../../assets/images/freshia-logo.png")}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+            ) : (
+              <View />
+            )}
             <TouchableOpacity
               onPress={() => router.push("/(tabs)/profile")}
               activeOpacity={0.8}
@@ -300,13 +319,26 @@ export default function HomeScreen() {
         </View>
 
         {/* Konten Putih Melengkung */}
-        <View style={styles.whiteBody}>
-          {/* Maskot Buah Freshia bertengger di kanan batas merah-putih */}
-          <Image
-            source={require("../../../assets/images/buah freshia.png")}
-            style={styles.buahFreshiaMascot}
-            resizeMode="contain"
-          />
+        <View
+          style={[
+            styles.whiteBody,
+            isDesktopWeb && { paddingHorizontal: 36, paddingTop: 28 },
+          ]}
+        >
+          <View
+            style={
+              isDesktopWeb
+                ? { width: "100%", maxWidth: 980, alignSelf: "center" }
+                : undefined
+            }
+          >
+            {/* Maskot Buah Freshia bertengger di kanan batas merah-putih */}
+            <Image
+              source={require("../../../assets/images/buah freshia.png")}
+              style={styles.buahFreshiaMascot}
+              resizeMode="contain"
+              pointerEvents="none"
+            />
 
           <Text style={styles.welcomeHeading}>Welcome to Freshia</Text>
 
@@ -515,6 +547,7 @@ export default function HomeScreen() {
               style={styles.apelMakanImage}
               resizeMode="contain"
             />
+          </View>
           </View>
         </View>
       </ScrollView>

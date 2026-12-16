@@ -23,6 +23,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { auth, db } from "../../firebaseConfig";
@@ -82,6 +83,8 @@ type FilterTab = "terbaru" | "diproses" | "butuh_perhatian";
 
 export default function HistoryScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === "web" && width >= 900;
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [customPhoto, setCustomPhoto] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
@@ -401,19 +404,31 @@ export default function HistoryScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktopWeb && { paddingBottom: 44 },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {/* Header Merah */}
-        <View style={styles.headerSection}>
-          {/* Top Bar: Logo Freshia & Foto Profil Kanan Atas */}
-          <View style={styles.topBar}>
-            <Image
-              source={require("../../../assets/images/freshia-logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
+        <View
+          style={[
+            styles.headerSection,
+            isDesktopWeb && { paddingTop: 26, paddingBottom: 44, paddingHorizontal: 36 },
+          ]}
+        >
+          {/* Top Bar: Logo Freshia (HP) & Foto Profil Kanan Atas */}
+          <View style={[styles.topBar, isDesktopWeb && { marginBottom: 8 }]}>
+            {!isDesktopWeb ? (
+              <Image
+                source={require("../../../assets/images/freshia-logo.png")}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+            ) : (
+              <View />
+            )}
             <TouchableOpacity
               onPress={() => router.push("/(tabs)/profile")}
               activeOpacity={0.8}
@@ -459,14 +474,26 @@ export default function HistoryScreen() {
         </View>
 
         {/* Konten Putih Melengkung */}
-        <View style={styles.whiteBody}>
-          {/* Maskot Buah Freshia bertengger di kanan batas merah-putih (pointerEvents="none" agar tidak menghalangi tombol Hapus Semua) */}
-          <Image
-            source={require("../../../assets/images/buah freshia.png")}
-            style={styles.buahFreshiaMascot}
-            resizeMode="contain"
-            pointerEvents="none"
-          />
+        <View
+          style={[
+            styles.whiteBody,
+            isDesktopWeb && { paddingHorizontal: 36, paddingTop: 28 },
+          ]}
+        >
+          <View
+            style={
+              isDesktopWeb
+                ? { width: "100%", maxWidth: 1020, alignSelf: "center" }
+                : undefined
+            }
+          >
+            {/* Maskot Buah Freshia bertengger di kanan batas merah-putih (pointerEvents="none" agar tidak menghalangi tombol Hapus Semua) */}
+            <Image
+              source={require("../../../assets/images/buah freshia.png")}
+              style={styles.buahFreshiaMascot}
+              resizeMode="contain"
+              pointerEvents="none"
+            />
 
           <View style={styles.sectionHeaderRow}>
             <View style={{ flex: 1, paddingRight: 10 }}>
@@ -604,13 +631,27 @@ export default function HistoryScreen() {
               )}
             </View>
           ) : (
-            filteredHistory.map((item) => {
-              const isFresh = item.freshnessPercent >= 50;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.historyCard}
-                  activeOpacity={0.85}
+            <View
+              style={
+                isDesktopWeb
+                  ? {
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 14,
+                    }
+                  : undefined
+              }
+            >
+              {filteredHistory.map((item) => {
+                const isFresh = item.freshnessPercent >= 50;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.historyCard,
+                      isDesktopWeb && { width: "48.8%", marginBottom: 0 },
+                    ]}
+                    activeOpacity={0.85}
                   onPress={() =>
                     router.push({
                       pathname: "/result",
@@ -699,8 +740,10 @@ export default function HistoryScreen() {
                   </View>
                 </TouchableOpacity>
               );
-            })
+            })}
+            </View>
           )}
+          </View>
         </View>
       </ScrollView>
 

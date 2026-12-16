@@ -1,15 +1,18 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 
 export default function TabLayout() {
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === "web" && width >= 900;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: "#9A1B17",
         tabBarInactiveTintColor: "#8E8E93",
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: isDesktopWeb ? { display: "none" } : styles.tabBar,
         tabBarLabelStyle: styles.tabBarLabel,
       }}
     >

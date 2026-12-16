@@ -6,16 +6,17 @@ import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
 import { useFonts } from "@expo-google-fonts/poppins";
 import { Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
+import { WebDesktopShell } from "../components/WebDesktopShell";
 import { ensureNotificationHandlerConfigured } from "../utils/fruitNotifications";
 
 const FULL_WIDTH_WEB_ROUTES = new Set([
-  "/",
   "/welcome",
   "/signin",
   "/login",
   "/signup2",
   "/forgot-password",
+  "/expo-auth-session",
 ]);
 
 export default function RootLayout() {
@@ -43,8 +44,8 @@ export default function RootLayout() {
 
   const isDesktopWebShell =
     Platform.OS === "web" &&
-    width >= 820 &&
-    !FULL_WIDTH_WEB_ROUTES.has(pathname || "/");
+    width >= 900 &&
+    !FULL_WIDTH_WEB_ROUTES.has(pathname || "");
 
   const stackContent = (
     <Stack
@@ -70,30 +71,5 @@ export default function RootLayout() {
     return stackContent;
   }
 
-  return (
-    <View style={styles.webBackdrop}>
-      <View style={styles.webAppFrame}>{stackContent}</View>
-    </View>
-  );
+  return <WebDesktopShell>{stackContent}</WebDesktopShell>;
 }
-
-const styles = StyleSheet.create({
-  webBackdrop: {
-    flex: 1,
-    backgroundColor: "#F5ECEC",
-    alignItems: "center",
-    ...(Platform.OS === "web" ? ({ minHeight: "100dvh" } as any) : {}),
-  },
-  webAppFrame: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 620,
-    backgroundColor: "#FFFBFB",
-    overflow: "hidden",
-    shadowColor: "#4A1210",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.12,
-    shadowRadius: 28,
-    elevation: 12,
-  },
-});

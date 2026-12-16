@@ -117,8 +117,25 @@ export interface ScheduleFruitAlertParams {
 }
 
 /**
- * Menjadwalkan 2 notifikasi lokal di HP (H-1 / sisa 24 jam dan sisa 12 jam)
- * secara otomatis setiap kali buah berhasil di-scan.
+ * Menghitung perkiraan hari tersisa hingga buah matang (jika discan dalam kondisi mentah).
+ */
+function resolveDaysToRipe(analysis: any): number {
+  const stage = String(analysis?.ripenessStage || "").toLowerCase();
+  const numeric = Number(analysis?.daysToRipe);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  if (stage === "unripe" || stage === "mentah") {
+    const daysToSpoil = resolveDaysToSpoil(analysis);
+    if (daysToSpoil >= 3) return Math.max(1, Math.round(daysToSpoil * 0.4));
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Menjadwalkan notifikasi lokal di HP secara otomatis setiap kali buah di-scan:
+ * 1. Saat buah matang optimal (KHUSUS jika buah saat di-scan masih belum matang / mentah)
+ * 2. H-1 (24 jam sebelum melewati masa layak makan)
+ * 3. 12 jam sebelum melewati masa layak makan
  */
 export async function scheduleFruitExpiryNotifications(
   params: ScheduleFruitAlertParams,
@@ -144,11 +161,23 @@ export async function scheduleFruitExpiryNotifications(
   } catch {}
 
   const daysToSpoil = resolveDaysToSpoil(analysis);
-  if (daysToSpoil <= 0) return 0;
+  const daysToRipe = resolveDaysToRipe(analysis);
+  const stage = String(analysis?.ripenessStage || "").toLowerCase();
+  const isScannedUnripe =
+    stage === "unripe" || stage === "mentah" || daysToRipe > 0;
 
-  const spoilAtMs = scanTimestampMs + daysToSpoil * 24 * 60 * 60 * 1000;
+  if (daysToSpoil <= 0 && !isScannedUnripe) return 0;
+
+  const spoilAtMs =
+    daysToSpoil > 0
+      ? scanTimestampMs + daysToSpoil * 24 * 60 * 60 * 1000
+      : 0;
+  const ripeAtMs =
+    isScannedUnripe && daysToRipe > 0
+      ? scanTimestampMs + daysToRipe * 24 * 60 * 60 * 1000
+      : 0;
   const now = Date.now();
-  if (spoilAtMs <= now + 60 * 1000) return 0;
+  if (spoilAtMs <= now + 60 * 1000 && ripeAtMs <= now + 60 * 1000) return 0;
 
   // Web tidak mendukung background scheduled OS push secara native
   if (Platform.OS === "web") return 0;
@@ -160,11 +189,26 @@ export async function scheduleFruitExpiryNotifications(
   await cancelFruitNotifications(scanId);
 
   const scheduledIds: string[] = [];
-  const oneDayBeforeMs = spoilAtMs - 24 * 60 * 60 * 1000;
-  const twelveHoursBeforeMs = spoilAtMs - 12 * 60 * 60 * 1000;
+  const oneDayBeforeMs = spoilAtMs > 0 ? spoilAtMs - 24 * 60 * 60 * 1000 : 0;
+  const twelveHoursBeforeMs =
+    spoilAtMs > 0 ? spoilAtMs - 12 * 60 * 60 * 1000 : 0;
 
   const reminders: { fireAtMs: number; title: string; body: string }[] = [];
 
+  // 1. Notifikasi Buah Sudah Matang (hanya jika kondisi saat di-scan belum matang)
+  if (
+    isScannedUnripe &&
+    ripeAtMs > now + 60 * 1000 &&
+    (spoilAtMs === 0 || ripeAtMs < spoilAtMs - 6 * 60 * 60 * 1000)
+  ) {
+    reminders.push({
+      fireAtMs: ripeAtMs,
+      title: `${fruitName} sudah matang optimal!`,
+      body: `Buah ${fruitName} yang kamu scan saat mentah kini siap dinikmati di tingkat kesegaran terbaik atau diolah dengan resep Freshia.`,
+    });
+  }
+
+  // 2. Notifikasi H-1 (24 jam sebelum busuk)
   if (oneDayBeforeMs > now + 60 * 1000) {
     reminders.push({
       fireAtMs: oneDayBeforeMs,
@@ -173,6 +217,7 @@ export async function scheduleFruitExpiryNotifications(
     });
   }
 
+  // 3. Notifikasi 12 jam sebelum busuk
   if (twelveHoursBeforeMs > now + 60 * 1000) {
     reminders.push({
       fireAtMs: twelveHoursBeforeMs,
@@ -280,7 +325,7 @@ export async function sendTestFruitNotification(): Promise<boolean> {
     const granted = await requestFruitNotificationPermission();
     if (granted && typeof window !== "undefined" && "Notification" in window) {
       new window.Notification("Pengingat Freshia Aktif!", {
-        body: "Kamu akan otomatis diingatkan saat buah sisa 24 jam dan 12 jam sebelum busuk.",
+        body: "Kamu akan otomatis diingatkan saat buah matang optimal (jika discan mentah), sisa 24 jam, dan 12 jam sebelum busuk.",
       });
       return true;
     }
@@ -294,7 +339,7 @@ export async function sendTestFruitNotification(): Promise<boolean> {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: "Pengingat Freshia Aktif!",
-        body: "Kamu akan otomatis mendapat notifikasi HP saat buah sisa 1 hari dan 12 jam lagi.",
+        body: "Kamu akan otomatis mendapat notifikasi HP saat buah matang optimal, sisa 1 hari, dan 12 jam lagi.",
         sound: "default",
         data: { route: "/reminder" },
       },
