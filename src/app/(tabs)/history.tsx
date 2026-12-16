@@ -13,9 +13,11 @@ import {
 } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
   Image,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -83,6 +85,11 @@ export default function HistoryScreen() {
   const [historyList, setHistoryList] = useState<ScanHistoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterTab>("terbaru");
+  const [confirmModal, setConfirmModal] = useState<{
+    mode: "single" | "all";
+    item?: ScanHistoryItem;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -283,23 +290,7 @@ export default function HistoryScreen() {
   };
 
   const handleDeleteItem = (item: ScanHistoryItem) => {
-    const title = "Hapus Riwayat";
-    const message = `Hapus riwayat "Scanned ${item.fruitName}"?`;
-
-    if (Platform.OS === "web") {
-      if (window.confirm(`${title}\n\n${message}`)) {
-        performDeleteSingle(item);
-      }
-    } else {
-      Alert.alert(title, message, [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus",
-          style: "destructive",
-          onPress: () => performDeleteSingle(item),
-        },
-      ]);
-    }
+    setConfirmModal({ mode: "single", item });
   };
 
   // Hapus seluruh riwayat milik pengguna saat ini
@@ -329,10 +320,23 @@ export default function HistoryScreen() {
     }
 
     try {
-      const deletePromises = itemsToDelete
-        .map((item) => item.firestoreId || item.id)
-        .filter(Boolean)
-        .map((docId) => deleteDoc(doc(db, "scan_history", docId)));
+      const idsToDelete = new Set<string>(
+        itemsToDelete
+          .map((item) => item.firestoreId || item.id)
+          .filter(Boolean) as string[],
+      );
+      if (currentUid) {
+        const snap = await getDocs(
+          query(
+            collection(db, "scan_history"),
+            where("user_id", "==", currentUid),
+          ),
+        );
+        snap.docs.forEach((d) => idsToDelete.add(d.id));
+      }
+      const deletePromises = Array.from(idsToDelete).map((docId) =>
+        deleteDoc(doc(db, "scan_history", docId)),
+      );
       await Promise.allSettled(deletePromises);
     } catch (err) {
       console.warn("Penghapusan massal Firestore dilewati:", err);
@@ -340,23 +344,22 @@ export default function HistoryScreen() {
   };
 
   const handleClearAll = () => {
-    const title = "Hapus Semua Riwayat";
-    const message =
-      "Semua riwayat pemindaian buah akan dihapus permanen. Lanjutkan?";
+    if (historyList.length === 0) return;
+    setConfirmModal({ mode: "all" });
+  };
 
-    if (Platform.OS === "web") {
-      if (window.confirm(`${title}\n\n${message}`)) {
-        performClearAll();
+  const handleConfirmDeleteAction = async () => {
+    if (!confirmModal || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (confirmModal.mode === "single" && confirmModal.item) {
+        await performDeleteSingle(confirmModal.item);
+      } else if (confirmModal.mode === "all") {
+        await performClearAll();
       }
-    } else {
-      Alert.alert(title, message, [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus Semua",
-          style: "destructive",
-          onPress: performClearAll,
-        },
-      ]);
+      setConfirmModal(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -451,15 +454,16 @@ export default function HistoryScreen() {
 
         {/* Konten Putih Melengkung */}
         <View style={styles.whiteBody}>
-          {/* Maskot Buah Freshia bertengger di kanan batas merah-putih */}
+          {/* Maskot Buah Freshia bertengger di kanan batas merah-putih (pointerEvents="none" agar tidak menghalangi tombol Hapus Semua) */}
           <Image
             source={require("../../../assets/images/buah freshia.png")}
             style={styles.buahFreshiaMascot}
             resizeMode="contain"
+            pointerEvents="none"
           />
 
           <View style={styles.sectionHeaderRow}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.sectionTitle}>Daftar Hasil Scan</Text>
               <Text style={styles.sectionSubtitle}>
                 Riwayat buah yang pernah kamu scan
@@ -470,6 +474,7 @@ export default function HistoryScreen() {
               <TouchableOpacity
                 style={styles.clearAllButton}
                 activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 onPress={handleClearAll}
               >
                 <Ionicons name="trash-outline" size={14} color="#C8201B" />
@@ -692,6 +697,129 @@ export default function HistoryScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Modal Konfirmasi Hapus Modern */}
+      <Modal
+        visible={confirmModal !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeleting) setConfirmModal(null);
+        }}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => {
+            if (!isDeleting) setConfirmModal(null);
+          }}
+        >
+          <Pressable
+            style={styles.modalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => {
+                if (!isDeleting) setConfirmModal(null);
+              }}
+              disabled={isDeleting}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close" size={20} color="#7A6A6A" />
+            </TouchableOpacity>
+
+            <View style={styles.modalIconOuter}>
+              <View style={styles.modalIconInner}>
+                <Ionicons
+                  name={
+                    confirmModal?.mode === "all"
+                      ? "warning-outline"
+                      : "trash-outline"
+                  }
+                  size={28}
+                  color="#C8201B"
+                />
+              </View>
+            </View>
+
+            <Text style={styles.modalTitle}>
+              {confirmModal?.mode === "all"
+                ? "Hapus Semua Riwayat?"
+                : "Hapus Riwayat Scan?"}
+            </Text>
+
+            <Text style={styles.modalSubtitle}>
+              {confirmModal?.mode === "all"
+                ? `Sebanyak ${historyList.length} riwayat pemindaian buah akan dihapus permanen dan tidak dapat dikembalikan.`
+                : "Data pemindaian buah ini akan dihapus secara permanen dari riwayat kamu."}
+            </Text>
+
+            {confirmModal?.mode === "single" && confirmModal.item && (
+              <View style={styles.modalPreviewBox}>
+                {confirmModal.item.imageUri ? (
+                  <Image
+                    source={{ uri: confirmModal.item.imageUri }}
+                    style={styles.modalPreviewImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.modalPreviewFallback}>
+                    <MaterialCommunityIcons
+                      name="food-apple"
+                      size={22}
+                      color="#9A1B17"
+                    />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalPreviewTitle} numberOfLines={1}>
+                    Scanned {confirmModal.item.fruitName}
+                  </Text>
+                  <Text style={styles.modalPreviewMeta} numberOfLines={1}>
+                    {confirmModal.item.dateTime} • {confirmModal.item.mode}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.modalActionsRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                activeOpacity={0.8}
+                disabled={isDeleting}
+                onPress={() => setConfirmModal(null)}
+              >
+                <Text style={styles.modalCancelText}>Batal</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalDeleteBtn,
+                  isDeleting && { opacity: 0.7 },
+                ]}
+                activeOpacity={0.85}
+                disabled={isDeleting}
+                onPress={handleConfirmDeleteAction}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="trash-outline"
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.modalDeleteText}>
+                      {confirmModal?.mode === "all" ? "Hapus Semua" : "Hapus"}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -780,13 +908,15 @@ const styles = StyleSheet.create({
     right: 14,
     width: 150,
     height: 150,
-    zIndex: 10,
+    zIndex: 5,
+    ...(Platform.OS === "web" ? ({ pointerEvents: "none" } as any) : {}),
   },
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 14,
+    zIndex: 20,
   },
   sectionTitle: {
     fontSize: 16,
@@ -803,11 +933,15 @@ const styles = StyleSheet.create({
   clearAllButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#FCE8E8",
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    borderRadius: 14,
+    gap: 5,
+    backgroundColor: "#FFF0F0",
+    borderWidth: 1,
+    borderColor: "#F5C6C6",
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    zIndex: 25,
+    elevation: 2,
   },
   clearAllText: {
     fontSize: 11.5,
@@ -1007,8 +1141,161 @@ const styles = StyleSheet.create({
     color: "#1C1C1E",
   },
   deleteItemButton: {
-    padding: 4,
-    borderRadius: 8,
+    padding: 6,
+    borderRadius: 10,
     backgroundColor: "#FFF2F2",
+    borderWidth: 1,
+    borderColor: "#F9DADA",
+  },
+
+  /* Modern Delete Confirmation Modal */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(24, 10, 10, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 22,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 28,
+    paddingTop: 28,
+    paddingBottom: 22,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#F5E6E6",
+    shadowColor: "#1A0505",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 14,
+  },
+  modalCloseBtn: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F8F3F3",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalIconOuter: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#FFF0F0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  modalIconInner: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#FCE0E0",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Poppins_700Bold",
+    fontWeight: "700",
+    color: "#1C1C1E",
+    textAlign: "center",
+    marginBottom: 6,
+  },
+  modalSubtitle: {
+    fontSize: 12.5,
+    fontFamily: "Poppins_400Regular",
+    color: "#6A5D5D",
+    textAlign: "center",
+    lineHeight: 19,
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  modalPreviewBox: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFF8F8",
+    borderWidth: 1,
+    borderColor: "#F2DFDF",
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: 18,
+  },
+  modalPreviewImage: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: "#FCECEC",
+  },
+  modalPreviewFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: "#FCECEC",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalPreviewTitle: {
+    fontSize: 13,
+    fontFamily: "Poppins_600SemiBold",
+    fontWeight: "600",
+    color: "#1C1C1E",
+  },
+  modalPreviewMeta: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "#7A6A6A",
+    marginTop: 1,
+  },
+  modalActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    width: "100%",
+    marginTop: 4,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#F6F2F2",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalCancelText: {
+    fontSize: 13.5,
+    fontFamily: "Poppins_600SemiBold",
+    fontWeight: "600",
+    color: "#5A4D4D",
+  },
+  modalDeleteBtn: {
+    flex: 1.15,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#C8201B",
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    shadowColor: "#C8201B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  modalDeleteText: {
+    fontSize: 13.5,
+    fontFamily: "Poppins_600SemiBold",
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });

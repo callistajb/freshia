@@ -12,14 +12,15 @@ import {
   query,
   where,
 } from "firebase/firestore";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Image,
   Modal,
   Platform,
-  ScrollView,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -38,8 +39,14 @@ import {
 } from "../../services/firestoreService";
 import { resolveUserAvatar } from "../../utils/avatarSync";
 
+const HEADER_MAX_HEIGHT = Platform.OS === "ios" ? 296 : 278;
+const HEADER_MIN_HEIGHT = Platform.OS === "ios" ? 108 : 92;
+const HEADER_SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
+
 export default function ProfileScreen() {
   const router = useRouter();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [isHeaderCompact, setIsHeaderCompact] = useState(false);
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [customPhoto, setCustomPhoto] = useState<string | null>(null);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
@@ -343,31 +350,484 @@ export default function ProfileScreen() {
     router.push("/change-password");
   };
 
+  // Interpolasi animasi collapsible header saat halaman di-scroll
+  const headerHeight = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE],
+    outputRange: [HEADER_MAX_HEIGHT, HEADER_MIN_HEIGHT],
+    extrapolate: "clamp",
+  });
+
+  const expandedOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE * 0.55],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const expandedTranslateY = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE * 0.65],
+    outputRange: [0, -24],
+    extrapolate: "clamp",
+  });
+
+  const expandedScale = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE * 0.65],
+    outputRange: [1, 0.86],
+    extrapolate: "clamp",
+  });
+
+  const logoOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE * 0.4],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const compactProfileOpacity = scrollY.interpolate({
+    inputRange: [HEADER_SCROLL_DISTANCE * 0.45, HEADER_SCROLL_DISTANCE * 0.85],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  const compactProfileTranslateY = scrollY.interpolate({
+    inputRange: [HEADER_SCROLL_DISTANCE * 0.45, HEADER_SCROLL_DISTANCE * 0.9],
+    outputRange: [10, 0],
+    extrapolate: "clamp",
+  });
+
+  const headerBorderRadius = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_DISTANCE],
+    outputRange: [28, 20],
+    extrapolate: "clamp",
+  });
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* Header Merah */}
-      <View style={styles.headerSection}>
-        {/* Top Bar: Logo Freshia & Ikon Logout */}
-        <View style={styles.topBar}>
-          <Image
-            source={require("../../../assets/images/freshia-logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+      {/* Konten Scrollable di Bawah Collapsible Header */}
+      <Animated.ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          {
+            useNativeDriver: false,
+            listener: (event: any) => {
+              const y = event?.nativeEvent?.contentOffset?.y ?? 0;
+              const nextCompact = y > HEADER_SCROLL_DISTANCE * 0.55;
+              if (nextCompact !== isHeaderCompact) {
+                setIsHeaderCompact(nextCompact);
+              }
+            },
+          },
+        )}
+      >
+        {/* Ringkasan Dampak Freshia */}
+        <View style={styles.statsContainer}>
+          <View style={styles.statBox}>
+            <View style={styles.statIconWrap}>
+              <Ionicons name="scan-outline" size={16} color="#C8201B" />
+            </View>
+            <Text style={styles.statNumber}>{totalScans}</Text>
+            <Text style={styles.statLabel}>Total Scan</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statBox}>
+            <View style={styles.statIconWrap}>
+              <Ionicons name="leaf-outline" size={16} color="#2E7D32" />
+            </View>
+            <Text style={styles.statNumber}>{savedFruits}</Text>
+            <Text style={styles.statLabel}>Terselamatkan</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statBox}>
+            <View style={styles.statIconWrap}>
+              <Ionicons name="wallet-outline" size={16} color="#B45309" />
+            </View>
+            <Text style={styles.statNumber}>{savedValueLabel}</Text>
+            <Text style={styles.statLabel}>Estimasi Nilai</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Account Overview</Text>
+
+        {/* Menu 1: Information Personal */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          activeOpacity={0.75}
+          onPress={handleInformationPersonal}
+        >
+          <View style={styles.menuIconCircle}>
+            <Ionicons
+              name="person-circle-outline"
+              size={24}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Information Personal</Text>
+            <Text style={styles.menuSubText}>
+              Ubah nama tampilan & foto profil
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#B89898" />
+        </TouchableOpacity>
+
+        {/* Menu 2: Change Password */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          activeOpacity={0.75}
+          onPress={handleChangePassword}
+        >
+          <View style={styles.menuIconCircle}>
+            <MaterialCommunityIcons
+              name="shield-half-full"
+              size={22}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Change Password</Text>
+            <Text style={styles.menuSubText}>
+              {isGoogleProvider
+                ? "Dikelola melalui keamanan Google"
+                : "Perbarui kata sandi akun"}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#B89898" />
+        </TouchableOpacity>
+
+        {/* Bagian Resep Tersimpan (Bookmark Offline & Online) */}
+        <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
+          Resep Tersimpan ({bookmarkedRecipes.length})
+        </Text>
+
+        {bookmarkedRecipes.length === 0 ? (
+          <View style={styles.emptyBookmarkBox}>
+            <Ionicons
+              name="bookmark-outline"
+              size={20}
+              color="#C8201B"
+              style={{ marginTop: 1 }}
+            />
+            <Text style={styles.emptyBookmarkText}>
+              Belum ada resep yang di-bookmark. Ketuk ikon bookmark di halaman
+              detail resep agar bisa dibuka kembali kapan saja termasuk saat
+              offline.
+            </Text>
+          </View>
+        ) : (
+          <View style={{ gap: 10, marginBottom: 14 }}>
+            {bookmarkedRecipes.slice(0, 6).map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.menuItem, { marginBottom: 0 }]}
+                activeOpacity={0.8}
+                onPress={() =>
+                  router.push({
+                    pathname: "/resep-detail",
+                    params: { recipeData: JSON.stringify(item) },
+                  })
+                }
+              >
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 12,
+                    overflow: "hidden",
+                    marginRight: 12,
+                    backgroundColor: "#FCECEC",
+                  }}
+                >
+                  <RecipeImage
+                    title={item.title}
+                    fruitName={item.fruitName}
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                </View>
+                <View style={styles.menuTextGroup}>
+                  <Text style={styles.menuText} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.menuSubText} numberOfLines={1}>
+                    {item.fruitName} • {item.prepTime} • {item.difficulty}
+                  </Text>
+                </View>
+                <Ionicons name="bookmark" size={18} color="#C8201B" />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Bagian Preferensi Aplikasi */}
+        <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
+          Preferensi Aplikasi
+        </Text>
+
+        {/* Default Scan Mode */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          activeOpacity={0.75}
+          onPress={toggleDefaultMode}
+        >
+          <View style={styles.menuIconCircle}>
+            <Ionicons
+              name={
+                defaultMode === "Bisnis" ? "briefcase-outline" : "home-outline"
+              }
+              size={22}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Mode Scan Default</Text>
+            <Text style={styles.menuSubText}>
+              Saat ini: Mode {defaultMode} (ketuk untuk ganti)
+            </Text>
+          </View>
+          <View style={styles.modePill}>
+            <Text style={styles.modePillText}>{defaultMode}</Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* Notifikasi Pengingat Buah */}
+        <View style={styles.menuItem}>
+          <View style={styles.menuIconCircle}>
+            <Ionicons
+              name="notifications-outline"
+              size={22}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Reminder Buah Hampir Busuk</Text>
+            <Text style={styles.menuSubText}>
+              Tampilkan peringatan masa simpan buah
+            </Text>
+          </View>
           <TouchableOpacity
-            onPress={() => setLogoutModalVisible(true)}
-            style={styles.logoutIconButton}
-            activeOpacity={0.7}
-            accessibilityLabel="Keluar Akun"
+            activeOpacity={0.85}
+            onPress={() => toggleReminder(!reminderEnabled)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: reminderEnabled }}
+            style={[
+              styles.customSwitchTrack,
+              reminderEnabled
+                ? styles.customSwitchTrackOn
+                : styles.customSwitchTrackOff,
+            ]}
           >
-            <Ionicons name="exit-outline" size={26} color="#FFFFFF" />
+            {reminderEnabled ? (
+              <>
+                <Text style={styles.customSwitchLabelOn}>ON</Text>
+                <View
+                  style={[
+                    styles.customSwitchThumb,
+                    styles.customSwitchThumbOn,
+                  ]}
+                />
+              </>
+            ) : (
+              <>
+                <View
+                  style={[
+                    styles.customSwitchThumb,
+                    styles.customSwitchThumbOff,
+                  ]}
+                />
+                <Text style={styles.customSwitchLabelOff}>OFF</Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
 
-        {/* Foto Profil & Identitas User */}
-        <View style={styles.profileInfo}>
+        {/* Feedback Button */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          activeOpacity={0.75}
+          onPress={handleSendFeedback}
+        >
+          <View style={styles.menuIconCircle}>
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={22}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Beri Feedback</Text>
+            <Text style={styles.menuSubText}>
+              Bantu kami meningkatkan Freshia
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#B89898" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          activeOpacity={0.75}
+          onPress={() => router.push("/privacy-policy")}
+        >
+          <View style={styles.menuIconCircle}>
+            <Ionicons
+              name="document-text-outline"
+              size={22}
+              color="#C8201B"
+            />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={styles.menuText}>Privasi & Ketentuan Dukungan</Text>
+            <Text style={styles.menuSubText}>
+              Kebijakan data dan kontak tim pengembang
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#B89898" />
+        </TouchableOpacity>
+
+        {/* Zona Keamanan & Hapus Akun */}
+        <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
+          Keamanan & Data
+        </Text>
+
+        <TouchableOpacity
+          style={[styles.menuItem, styles.dangerMenuItem]}
+          activeOpacity={0.75}
+          onPress={() => setDeleteModalVisible(true)}
+        >
+          <View style={[styles.menuIconCircle, styles.dangerIconCircle]}>
+            <Ionicons name="trash-outline" size={22} color="#C8201B" />
+          </View>
+          <View style={styles.menuTextGroup}>
+            <Text style={[styles.menuText, { color: "#C8201B" }]}>
+              Hapus Akun Permanen
+            </Text>
+            <Text style={styles.menuSubText}>
+              Hapus akun beserta seluruh riwayat scan
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#D97875" />
+        </TouchableOpacity>
+
+        <Text style={styles.versionText}>Freshia Production v1.0.0</Text>
+      </Animated.ScrollView>
+
+      {/* Collapsible Header Merah Responsif */}
+      <Animated.View
+        style={[
+          styles.headerSection,
+          {
+            height: headerHeight,
+            borderBottomLeftRadius: headerBorderRadius,
+            borderBottomRightRadius: headerBorderRadius,
+          },
+        ]}
+      >
+        {/* Aksen dekoratif lembut di header */}
+        <View style={styles.headerDecorCircleTop} pointerEvents="none" />
+        <View style={styles.headerDecorCircleBottom} pointerEvents="none" />
+
+        {/* Top Bar: Logo (Expanded) / Compact Profile (Collapsed) + Tombol Logout */}
+        <View style={styles.topBar}>
+          {/* Logo saat header penuh */}
+          <Animated.View
+            style={[styles.logoWrap, { opacity: logoOpacity }]}
+            pointerEvents="none"
+          >
+            <Image
+              source={require("../../../assets/images/freshia-logo.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </Animated.View>
+
+          {/* Bar Profil Compact saat di-scroll ke bawah */}
+          <Animated.View
+            style={[
+              styles.compactProfileRow,
+              {
+                opacity: compactProfileOpacity,
+                transform: [{ translateY: compactProfileTranslateY }],
+              },
+            ]}
+            pointerEvents={isHeaderCompact ? "auto" : "none"}
+          >
+            <TouchableOpacity
+              style={styles.compactProfileTouch}
+              activeOpacity={0.8}
+              onPress={handleInformationPersonal}
+            >
+              <View style={styles.compactAvatarWrapper}>
+                {activeAvatarUri && !imgError ? (
+                  Platform.OS === "web" ? (
+                    <img
+                      src={activeAvatarUri}
+                      alt="Profile"
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgError(true)}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <Image
+                      source={{ uri: activeAvatarUri }}
+                      style={styles.compactAvatar}
+                      onError={() => setImgError(true)}
+                    />
+                  )
+                ) : (
+                  <View style={styles.compactAvatarFallback}>
+                    <Ionicons name="person" size={20} color="#9A1B17" />
+                  </View>
+                )}
+              </View>
+              <View style={styles.compactTextGroup}>
+                <Text style={styles.compactUserName} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                <View style={styles.compactProviderRow}>
+                  <Ionicons
+                    name={isGoogleProvider ? "logo-google" : "mail-outline"}
+                    size={11}
+                    color="#FDECEC"
+                  />
+                  <Text style={styles.compactUserSub} numberOfLines={1}>
+                    {isGoogleProvider ? "Akun Google Terhubung" : displayEmail}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+
+          <TouchableOpacity
+            onPress={() => setLogoutModalVisible(true)}
+            style={styles.logoutIconButton}
+            activeOpacity={0.75}
+            accessibilityLabel="Keluar Akun"
+          >
+            <Ionicons name="exit-outline" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Foto Profil & Identitas User (Expanded State) */}
+        <Animated.View
+          style={[
+            styles.profileInfo,
+            {
+              opacity: expandedOpacity,
+              transform: [
+                { translateY: expandedTranslateY },
+                { scale: expandedScale },
+              ],
+            },
+          ]}
+          pointerEvents={isHeaderCompact ? "none" : "auto"}
+        >
           <TouchableOpacity
             style={styles.avatarContainer}
             activeOpacity={0.85}
@@ -382,9 +842,9 @@ export default function ProfileScreen() {
                     referrerPolicy="no-referrer"
                     onError={() => setImgError(true)}
                     style={{
-                      width: 104,
-                      height: 104,
-                      borderRadius: 52,
+                      width: 88,
+                      height: 88,
+                      borderRadius: 44,
                       objectFit: "cover",
                     }}
                   />
@@ -397,17 +857,21 @@ export default function ProfileScreen() {
                 )
               ) : (
                 <View style={styles.avatarFallback}>
-                  <Ionicons name="person" size={54} color="#9A1B17" />
+                  <Ionicons name="person" size={44} color="#9A1B17" />
                 </View>
               )}
             </View>
             <View style={styles.editAvatarBadge}>
-              <Ionicons name="camera" size={14} color="#FFFFFF" />
+              <Ionicons name="camera" size={13} color="#FFFFFF" />
             </View>
           </TouchableOpacity>
 
-          <Text style={styles.userName}>{displayName}</Text>
-          <Text style={styles.userEmail}>{displayEmail}</Text>
+          <Text style={styles.userName} numberOfLines={1}>
+            {displayName}
+          </Text>
+          <Text style={styles.userEmail} numberOfLines={1}>
+            {displayEmail}
+          </Text>
 
           <View style={styles.providerBadge}>
             <Ionicons
@@ -419,301 +883,8 @@ export default function ProfileScreen() {
               {isGoogleProvider ? "Akun Google Terhubung" : "Akun Email"}
             </Text>
           </View>
-        </View>
-      </View>
-
-      {/* Konten Bawah Putih Melengkung */}
-      <View style={styles.contentCard}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Ringkasan Dampak Freshia */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{totalScans}</Text>
-              <Text style={styles.statLabel}>Total Scan</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{savedFruits}</Text>
-              <Text style={styles.statLabel}>Terselamatkan</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{savedValueLabel}</Text>
-              <Text style={styles.statLabel}>Estimasi Nilai</Text>
-            </View>
-          </View>
-
-          <Text style={styles.sectionTitle}>Account Overview</Text>
-
-          {/* Menu 1: Information Personal */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.75}
-            onPress={handleInformationPersonal}
-          >
-            <View style={styles.menuIconCircle}>
-              <Ionicons
-                name="person-circle-outline"
-                size={28}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Information Personal</Text>
-              <Text style={styles.menuSubText}>
-                Ubah nama tampilan & foto profil
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
-          </TouchableOpacity>
-
-          {/* Menu 2: Change Password */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.75}
-            onPress={handleChangePassword}
-          >
-            <View style={styles.menuIconCircle}>
-              <MaterialCommunityIcons
-                name="shield-half-full"
-                size={26}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Change Password</Text>
-              <Text style={styles.menuSubText}>
-                {isGoogleProvider
-                  ? "Dikelola melalui keamanan Google"
-                  : "Perbarui kata sandi akun"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
-          </TouchableOpacity>
-
-          {/* Bagian Resep Tersimpan (Bookmark Offline & Online) */}
-          <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
-            Resep Tersimpan ({bookmarkedRecipes.length})
-          </Text>
-
-          {bookmarkedRecipes.length === 0 ? (
-            <View
-              style={{
-                backgroundColor: "#FFF5F5",
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: "#F2D5D5",
-                padding: 14,
-                marginBottom: 14,
-              }}
-            >
-              <Text style={{ fontSize: 12, color: "#7A6A6A", lineHeight: 18, fontFamily: "Poppins_400Regular" }}>
-                Belum ada resep yang di-bookmark. Ketuk ikon bookmark di halaman
-                detail resep agar bisa dibuka kembali kapan saja termasuk saat
-                offline.
-              </Text>
-            </View>
-          ) : (
-            <View style={{ gap: 10, marginBottom: 14 }}>
-              {bookmarkedRecipes.slice(0, 6).map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.menuItem, { marginBottom: 0 }]}
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/resep-detail",
-                      params: { recipeData: JSON.stringify(item) },
-                    })
-                  }
-                >
-                  <View
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 12,
-                      overflow: "hidden",
-                      marginRight: 12,
-                      backgroundColor: "#FCECEC",
-                    }}
-                  >
-                    <RecipeImage
-                      title={item.title}
-                      fruitName={item.fruitName}
-                      style={{ width: "100%", height: "100%" }}
-                    />
-                  </View>
-                  <View style={styles.menuTextGroup}>
-                    <Text style={styles.menuText} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.menuSubText} numberOfLines={1}>
-                      {item.fruitName} • {item.prepTime} • {item.difficulty}
-                    </Text>
-                  </View>
-                  <Ionicons name="bookmark" size={18} color="#C8201B" />
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Bagian Preferensi Aplikasi */}
-          <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
-            Preferensi Aplikasi
-          </Text>
-
-          {/* Default Scan Mode */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.75}
-            onPress={toggleDefaultMode}
-          >
-            <View style={styles.menuIconCircle}>
-              <Ionicons
-                name={
-                  defaultMode === "Bisnis"
-                    ? "briefcase-outline"
-                    : "home-outline"
-                }
-                size={24}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Mode Scan Default</Text>
-              <Text style={styles.menuSubText}>
-                Saat ini: Mode {defaultMode} (ketuk untuk ganti)
-              </Text>
-            </View>
-            <View style={styles.modePill}>
-              <Text style={styles.modePillText}>{defaultMode}</Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* Notifikasi Pengingat Buah */}
-          <View style={styles.menuItem}>
-            <View style={styles.menuIconCircle}>
-              <Ionicons
-                name="notifications-outline"
-                size={24}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Reminder Buah Hampir Busuk</Text>
-              <Text style={styles.menuSubText}>
-                Tampilkan peringatan masa simpan buah
-              </Text>
-            </View>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => toggleReminder(!reminderEnabled)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: reminderEnabled }}
-              style={[
-                styles.customSwitchTrack,
-                reminderEnabled
-                  ? styles.customSwitchTrackOn
-                  : styles.customSwitchTrackOff,
-              ]}
-            >
-              {reminderEnabled ? (
-                <>
-                  <Text style={styles.customSwitchLabelOn}>ON</Text>
-                  <View
-                    style={[
-                      styles.customSwitchThumb,
-                      styles.customSwitchThumbOn,
-                    ]}
-                  />
-                </>
-              ) : (
-                <>
-                  <View
-                    style={[
-                      styles.customSwitchThumb,
-                      styles.customSwitchThumbOff,
-                    ]}
-                  />
-                  <Text style={styles.customSwitchLabelOff}>OFF</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Feedback Button */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.75}
-            onPress={handleSendFeedback}
-          >
-            <View style={styles.menuIconCircle}>
-              <Ionicons
-                name="chatbubble-ellipses-outline"
-                size={24}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Beri Feedback</Text>
-              <Text style={styles.menuSubText}>
-                Bantu kami meningkatkan Freshia
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.75}
-            onPress={() => router.push("/privacy-policy")}
-          >
-            <View style={styles.menuIconCircle}>
-              <Ionicons
-                name="document-text-outline"
-                size={24}
-                color="#9A1B17"
-              />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={styles.menuText}>Privasi & Ketentuan Dukungan</Text>
-              <Text style={styles.menuSubText}>
-                Kebijakan data dan kontak tim pengembang
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9A1B17" />
-          </TouchableOpacity>
-
-          {/* Zona Keamanan & Hapus Akun */}
-          <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
-            Keamanan & Data
-          </Text>
-
-          <TouchableOpacity
-            style={[styles.menuItem, styles.dangerMenuItem]}
-            activeOpacity={0.75}
-            onPress={() => setDeleteModalVisible(true)}
-          >
-            <View style={styles.menuIconCircle}>
-              <Ionicons name="trash-outline" size={24} color="#C8201B" />
-            </View>
-            <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuText, { color: "#C8201B" }]}>
-                Hapus Akun Permanen
-              </Text>
-              <Text style={styles.menuSubText}>
-                Hapus akun beserta seluruh riwayat scan
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#C8201B" />
-          </TouchableOpacity>
-
-          <Text style={styles.versionText}>Freshia Production v1.0.0</Text>
-        </ScrollView>
-      </View>
+        </Animated.View>
+      </Animated.View>
 
       {/* Pop-up Modal Konfirmasi Keluar Akun */}
       <Modal
@@ -726,23 +897,46 @@ export default function ProfileScreen() {
           }
         }}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => {
+            if (!loggingOut) setLogoutModalVisible(false);
+          }}
+        >
+          <Pressable
+            style={styles.modalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => setLogoutModalVisible(false)}
               disabled={loggingOut}
               activeOpacity={0.7}
             >
-              <Ionicons name="close" size={22} color="#333333" />
+              <Ionicons name="close" size={20} color="#7A6A6A" />
             </TouchableOpacity>
 
-            <Text style={styles.modalTitle}>Keluar Akun</Text>
+            <View style={styles.modalIconOuter}>
+              <View style={styles.modalIconInner}>
+                <Ionicons name="exit-outline" size={26} color="#C8201B" />
+              </View>
+            </View>
+
+            <Text style={styles.modalTitle}>Keluar Akun?</Text>
             <Text style={styles.modalSubtitle}>
-              Anda yakin ingin keluar dari akun ini?
+              Kamu bisa masuk kembali kapan saja dengan akun yang sama.
             </Text>
 
             <View style={styles.modalButtonRow}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setLogoutModalVisible(false)}
+                disabled={loggingOut}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.cancelButtonText}>Batal</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 style={[styles.yesButton, loggingOut && { opacity: 0.7 }]}
                 onPress={handleConfirmLogout}
@@ -752,21 +946,12 @@ export default function ProfileScreen() {
                 {loggingOut ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={styles.yesButtonText}>Ya</Text>
+                  <Text style={styles.yesButtonText}>Keluar</Text>
                 )}
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setLogoutModalVisible(false)}
-                disabled={loggingOut}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.cancelButtonText}>Kembali</Text>
-              </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* Pop-up Modal Konfirmasi Hapus Akun Permanen */}
@@ -780,24 +965,47 @@ export default function ProfileScreen() {
           }
         }}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => {
+            if (!deletingAccount) setDeleteModalVisible(false);
+          }}
+        >
+          <Pressable
+            style={styles.modalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => setDeleteModalVisible(false)}
               disabled={deletingAccount}
               activeOpacity={0.7}
             >
-              <Ionicons name="close" size={22} color="#333333" />
+              <Ionicons name="close" size={20} color="#7A6A6A" />
             </TouchableOpacity>
 
-            <Text style={styles.modalTitle}>Hapus Akun</Text>
+            <View style={styles.modalIconOuter}>
+              <View style={styles.modalIconInner}>
+                <Ionicons name="warning-outline" size={26} color="#C8201B" />
+              </View>
+            </View>
+
+            <Text style={styles.modalTitle}>Hapus Akun Permanen?</Text>
             <Text style={styles.modalSubtitle}>
               Semua data profil dan riwayat pemindaian buah akan dihapus
               permanen dan tidak dapat dipulihkan.
             </Text>
 
             <View style={styles.modalButtonRow}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setDeleteModalVisible(false)}
+                disabled={deletingAccount}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.cancelButtonText}>Batal</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 style={[styles.yesButton, deletingAccount && { opacity: 0.7 }]}
                 onPress={handleConfirmDeleteAccount}
@@ -810,18 +1018,9 @@ export default function ProfileScreen() {
                   <Text style={styles.yesButtonText}>Hapus</Text>
                 )}
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setDeleteModalVisible(false)}
-                disabled={deletingAccount}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.cancelButtonText}>Batal</Text>
-              </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
       {/* Pop-up Modal Feedback */}
       <Modal
@@ -915,62 +1114,171 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#C8201B",
+    backgroundColor: "#FFFBFB",
+  },
+  scrollView: {
+    flex: 1,
+    backgroundColor: "#FFFBFB",
+  },
+  scrollContent: {
+    paddingTop: HEADER_MAX_HEIGHT + 18,
+    paddingHorizontal: 20,
+    paddingBottom: 115,
   },
   headerSection: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
     backgroundColor: "#C8201B",
-    paddingTop: Platform.OS === "ios" ? 56 : 42,
-    paddingBottom: 26,
-    paddingHorizontal: 24,
+    paddingTop: Platform.OS === "ios" ? 50 : 34,
+    paddingHorizontal: 20,
+    overflow: "hidden",
+    shadowColor: "#6B0F0C",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 10,
+  },
+  headerDecorCircleTop: {
+    position: "absolute",
+    top: -40,
+    right: -30,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  headerDecorCircleBottom: {
+    position: "absolute",
+    bottom: -55,
+    left: -35,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: "rgba(0, 0, 0, 0.08)",
   },
   topBar: {
+    height: 46,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
+    position: "relative",
+    zIndex: 5,
+  },
+  logoWrap: {
+    justifyContent: "center",
   },
   logo: {
-    width: 100,
-    height: 100,
+    width: 88,
+    height: 36,
+  },
+  compactProfileRow: {
+    position: "absolute",
+    left: 0,
+    right: 52,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+  },
+  compactProfileTouch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  compactAvatarWrapper: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.85)",
+    overflow: "hidden",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  compactAvatarFallback: {
+    width: 36,
+    height: 36,
+    backgroundColor: "#FDECEC",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactTextGroup: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  compactUserName: {
+    fontSize: 15,
+    fontFamily: "Poppins_700Bold",
+    fontWeight: "700",
+    color: "#FFFFFF",
+    lineHeight: 19,
+  },
+  compactProviderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 1,
+  },
+  compactUserSub: {
+    fontSize: 11,
+    fontFamily: "Poppins_400Regular",
+    color: "#FDECEC",
+    flexShrink: 1,
   },
   logoutIconButton: {
-    padding: 6,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   profileInfo: {
     alignItems: "center",
+    marginTop: 8,
   },
   avatarContainer: {
     position: "relative",
-    marginBottom: 12,
+    marginBottom: 10,
   },
   avatarWrapper: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     backgroundColor: "#FFFFFF",
+    borderWidth: 3,
+    borderColor: "rgba(255, 255, 255, 0.9)",
     overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
   },
   avatar: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
   },
   avatarFallback: {
-    width: 104,
-    height: 104,
+    width: 88,
+    height: 88,
     backgroundColor: "#FDECEC",
     justifyContent: "center",
     alignItems: "center",
   },
   editAvatarBadge: {
     position: "absolute",
-    bottom: 2,
-    right: 2,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: "#8E1612",
     borderWidth: 2,
     borderColor: "#FFFFFF",
@@ -978,23 +1286,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   userName: {
-    fontSize: 22,
+    fontSize: 20,
     fontFamily: "Poppins_700Bold",
     fontWeight: "700",
     color: "#FFFFFF",
-    marginBottom: 3,
+    marginBottom: 2,
+    maxWidth: "90%",
+    textAlign: "center",
   },
   userEmail: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontFamily: "Poppins_400Regular",
-    color: "#F8E5E5",
+    color: "#FDECEC",
     marginBottom: 8,
+    maxWidth: "90%",
+    textAlign: "center",
   },
   providerBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(0, 0, 0, 0.18)",
+    backgroundColor: "rgba(255, 255, 255, 0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.28)",
     paddingVertical: 4,
     paddingHorizontal: 12,
     borderRadius: 14,
@@ -1005,95 +1319,129 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#FFFFFF",
   },
-  contentCard: {
-    flex: 1,
-    backgroundColor: "#FFFBFB",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 22,
-    paddingHorizontal: 24,
-  },
-  scrollContent: {
-    paddingBottom: 110,
-  },
 
-  /* Kartu Statistik Dampak */
+  /* Kartu Statistik Dampak Modern */
   statsContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FCE8E8",
-    borderRadius: 20,
-    paddingVertical: 14,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#F3E2E2",
+    paddingVertical: 15,
     paddingHorizontal: 10,
     marginBottom: 20,
+    shadowColor: "#7A1815",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
   statBox: {
     flex: 1,
     alignItems: "center",
   },
+  statIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: "#FFF3F3",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
+  },
   statNumber: {
-    fontSize: 17,
+    fontSize: 16,
     fontFamily: "Poppins_700Bold",
     fontWeight: "700",
-    color: "#9A1B17",
+    color: "#1C1C1E",
     marginBottom: 2,
   },
   statLabel: {
     fontSize: 11,
     fontFamily: "Poppins_500Medium",
     fontWeight: "500",
-    color: "#7A2825",
+    color: "#7A6A6A",
   },
   statDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: "#E8BCBA",
+    height: 40,
+    backgroundColor: "#F0E0E0",
   },
 
   sectionTitle: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontFamily: "Poppins_700Bold",
     fontWeight: "700",
-    color: "#9A1B17",
-    marginBottom: 12,
+    color: "#8E1612",
+    marginBottom: 10,
+    marginLeft: 2,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#9A1B17",
-    borderRadius: 28,
+    borderColor: "#F2E5E5",
+    borderRadius: 18,
     paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 14,
+    paddingHorizontal: 14,
+    marginBottom: 11,
+    shadowColor: "#4A1210",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
   },
   dangerMenuItem: {
-    borderColor: "#E5A5A3",
-    backgroundColor: "#FFF8F8",
+    borderColor: "#F5CACA",
+    backgroundColor: "#FFF7F7",
   },
   menuIconCircle: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: "#FFF0F0",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
+  },
+  dangerIconCircle: {
+    backgroundColor: "#FCE0E0",
   },
   menuTextGroup: {
     flex: 1,
     paddingRight: 8,
   },
   menuText: {
-    fontSize: 14.5,
+    fontSize: 14,
     fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
-    color: "#9A1B17",
+    color: "#1C1C1E",
   },
   menuSubText: {
     fontSize: 11.5,
     fontFamily: "Poppins_400Regular",
     color: "#7A6A6A",
     marginTop: 1,
+  },
+  emptyBookmarkBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: "#FFF5F5",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#F2D5D5",
+    padding: 14,
+    marginBottom: 14,
+  },
+  emptyBookmarkText: {
+    flex: 1,
+    fontSize: 12,
+    color: "#7A6A6A",
+    lineHeight: 18,
+    fontFamily: "Poppins_400Regular",
   },
   customSwitchTrack: {
     width: 60,
@@ -1183,83 +1531,110 @@ const styles = StyleSheet.create({
   /* Modal Logout & Delete Styles */
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: "rgba(24, 10, 10, 0.55)",
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
   },
   modalCard: {
     width: "100%",
     maxWidth: 360,
     backgroundColor: "#FFFFFF",
-    borderRadius: 26,
-    paddingTop: 32,
-    paddingBottom: 28,
-    paddingHorizontal: 24,
+    borderRadius: 28,
+    paddingTop: 28,
+    paddingBottom: 22,
+    paddingHorizontal: 22,
     alignItems: "center",
     position: "relative",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 10,
+    borderWidth: 1,
+    borderColor: "#F5E6E6",
+    shadowColor: "#1A0505",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 14,
   },
   closeButton: {
     position: "absolute",
     top: 14,
-    right: 16,
-    padding: 6,
+    right: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F8F3F3",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalIconOuter: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: "#FFF0F0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  modalIconInner: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#FCE0E0",
+    justifyContent: "center",
+    alignItems: "center",
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontFamily: "Poppins_700Bold",
     fontWeight: "700",
-    color: "#000000",
-    marginBottom: 8,
+    color: "#1C1C1E",
+    marginBottom: 6,
     textAlign: "center",
   },
   modalSubtitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontFamily: "Poppins_400Regular",
-    color: "#222222",
+    color: "#6A5D5D",
     textAlign: "center",
     lineHeight: 19,
-    marginBottom: 24,
+    marginBottom: 20,
   },
   modalButtonRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 14,
+    gap: 10,
     width: "100%",
   },
   yesButton: {
-    flex: 1,
-    height: 40,
-    backgroundColor: "#9A1B17",
-    borderRadius: 20,
+    flex: 1.1,
+    height: 44,
+    backgroundColor: "#C8201B",
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#C8201B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 4,
   },
   yesButtonText: {
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 13.5,
     fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
   },
   cancelButton: {
     flex: 1,
-    height: 40,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#9A1B17",
-    borderRadius: 20,
+    height: 44,
+    backgroundColor: "#F6F2F2",
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
   cancelButtonText: {
-    color: "#9A1B17",
-    fontSize: 14,
-    fontFamily: "Poppins_500Medium",
-    fontWeight: "500",
+    color: "#5A4D4D",
+    fontSize: 13.5,
+    fontFamily: "Poppins_600SemiBold",
+    fontWeight: "600",
   },
 });
