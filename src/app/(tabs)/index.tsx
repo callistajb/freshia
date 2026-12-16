@@ -711,6 +711,8 @@ const styles = StyleSheet.create({
   },
   fruitInfo: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 10,
   },
   fruitName: {
     fontSize: 15,
@@ -721,11 +723,14 @@ const styles = StyleSheet.create({
   },
   timeRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+    alignItems: "flex-start",
+    gap: 5,
   },
   timeText: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
+    lineHeight: 17,
     fontFamily: "Poppins_600SemiBold",
     fontWeight: "600",
     color: "#C8201B",
@@ -735,6 +740,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 13,
     borderRadius: 16,
+    flexShrink: 0,
   },
   detailButtonText: {
     color: "#FFFFFF",
