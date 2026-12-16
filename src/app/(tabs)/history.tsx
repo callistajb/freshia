@@ -28,6 +28,10 @@ import {
 import { auth, db } from "../../firebaseConfig";
 import { resolveUserAvatar } from "../../utils/avatarSync";
 import { evaluateFruitLifecycle } from "../../utils/fruitLifecycle";
+import {
+  cancelAllFruitNotifications,
+  cancelFruitNotifications,
+} from "../../utils/fruitNotifications";
 
 const computeEffectiveFreshness = (
   rawPct: number,
@@ -280,6 +284,7 @@ export default function HistoryScreen() {
     }
 
     const docIdToDelete = item.firestoreId || item.id;
+    cancelFruitNotifications(item.id).catch(() => {});
     if (docIdToDelete) {
       try {
         await deleteDoc(doc(db, "scan_history", docIdToDelete));
@@ -298,6 +303,7 @@ export default function HistoryScreen() {
     const currentUid = auth.currentUser?.uid;
     const itemsToDelete = [...historyList];
     setHistoryList([]);
+    cancelAllFruitNotifications().catch(() => {});
 
     try {
       const stored = await AsyncStorage.getItem("@freshia_history");

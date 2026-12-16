@@ -44,7 +44,14 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#C8201B"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,

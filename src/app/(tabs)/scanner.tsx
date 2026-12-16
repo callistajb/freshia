@@ -24,6 +24,7 @@ import {
 import { saveScanResult } from "../../services/firestoreService";
 import { auth } from "../../firebaseConfig";
 import { authorizedPost } from "../../utils/apiClient";
+import { scheduleFruitExpiryNotifications } from "../../utils/fruitNotifications";
 
 // Membuat fingerprint deterministik dari konten gambar Base64 agar foto yang sama persis selalu menghasilkan persentase kesegaran yang 100% konsisten
 const computeImageFingerprint = (rawBase64: string): string => {
@@ -358,6 +359,14 @@ export default function ScannerScreen() {
         "@freshia_history",
         JSON.stringify(trimmedHistory),
       );
+
+      // Jadwalkan notifikasi pengingat HP (H-1 / 24 jam & 12 jam sebelum busuk)
+      scheduleFruitExpiryNotifications({
+        scanId: entryId,
+        fruitName: String(detectionResult?.label || ""),
+        analysis: detectionResult?.analysis,
+        scanTimestampMs: Number(entryId),
+      }).catch(() => {});
     } catch (e) {
       console.error("Gagal menyimpan ke history lokal", e);
     }

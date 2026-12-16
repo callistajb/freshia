@@ -38,6 +38,12 @@ import {
   submitFeedback,
 } from "../../services/firestoreService";
 import { resolveUserAvatar } from "../../utils/avatarSync";
+import {
+  cancelAllFruitNotifications,
+  requestFruitNotificationPermission,
+  rescheduleAllActiveFruitNotifications,
+  sendTestFruitNotification,
+} from "../../utils/fruitNotifications";
 
 const HEADER_MAX_HEIGHT = Platform.OS === "ios" ? 296 : 278;
 const HEADER_MIN_HEIGHT = Platform.OS === "ios" ? 108 : 92;
@@ -223,6 +229,32 @@ export default function ProfileScreen() {
   const toggleReminder = async (value: boolean) => {
     setReminderEnabled(value);
     await AsyncStorage.setItem("@freshia_reminder_enabled", String(value));
+    if (value) {
+      const granted = await requestFruitNotificationPermission();
+      if (granted) {
+        await rescheduleAllActiveFruitNotifications(auth.currentUser?.uid);
+      }
+    } else {
+      await cancelAllFruitNotifications();
+    }
+  };
+
+  const handleTestNotification = async () => {
+    const ok = await sendTestFruitNotification();
+    if (!ok) {
+      const msg =
+        "Izin notifikasi belum aktif. Aktifkan izin notifikasi di pengaturan HP/browser agar pengingat buah dapat muncul.";
+      if (Platform.OS === "web") {
+        window.alert(msg);
+      } else {
+        Alert.alert("Izin Notifikasi", msg);
+      }
+    } else if (Platform.OS !== "web") {
+      Alert.alert(
+        "Notifikasi Terkirim",
+        "Notifikasi uji akan muncul di HP dalam 2 detik!",
+      );
+    }
   };
 
   const displayName =
@@ -604,8 +636,34 @@ export default function ProfileScreen() {
           <View style={styles.menuTextGroup}>
             <Text style={styles.menuText}>Reminder Buah Hampir Busuk</Text>
             <Text style={styles.menuSubText}>
-              Tampilkan peringatan masa simpan buah
+              Notifikasi otomatis 24 jam & 12 jam sebelum busuk
             </Text>
+            {reminderEnabled && (
+              <TouchableOpacity
+                onPress={handleTestNotification}
+                activeOpacity={0.75}
+                style={{
+                  marginTop: 5,
+                  alignSelf: "flex-start",
+                  backgroundColor: "#FFF0F0",
+                  borderWidth: 1,
+                  borderColor: "#F5C6C6",
+                  borderRadius: 10,
+                  paddingVertical: 3,
+                  paddingHorizontal: 9,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontFamily: "Poppins_600SemiBold",
+                    color: "#C8201B",
+                  }}
+                >
+                  Tes Notifikasi HP
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
           <TouchableOpacity
             activeOpacity={0.85}

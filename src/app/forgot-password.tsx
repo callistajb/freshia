@@ -5,24 +5,20 @@ import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
 import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
 import { Ionicons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
-  KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { AuthResponsiveShell } from "../components/AuthResponsiveShell";
 import { auth } from "../firebaseConfig";
 
 export default function ForgotPasswordScreen() {
@@ -87,148 +83,90 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <LinearGradient
-      colors={["#FF2E2E", "#8B0B08", "#1E0505"]}
-      locations={[0, 0.4, 1]}
-      style={styles.container}
+    <AuthResponsiveShell
+      onBack={() => safeGoBack(router, "/signin")}
+      footer={
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Ingat kata sandi Anda? </Text>
+          <TouchableOpacity onPress={() => safeGoBack(router, "/signin")}>
+            <Text style={styles.footerLink}>Masuk di sini</Text>
+          </TouchableOpacity>
+        </View>
+      }
     >
-      <StatusBar style="light" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+      {/* Form Lupa Kata Sandi */}
+      <View style={styles.formContainer}>
+        <Text style={styles.title}>Lupa Kata Sandi</Text>
+        <Text style={styles.subtitle}>
+          Masukkan email yang terdaftar. Kami akan mengirimkan tautan ke email
+          Anda untuk mengatur ulang kata sandi.
+        </Text>
+
+        {/* Input Email */}
+        <Text style={styles.label}>Email</Text>
+        <View style={styles.inputWrapper}>
+          <TextInput
+            style={styles.input}
+            placeholder="Masukkan email"
+            placeholderTextColor="#8E8E93"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={email}
+            onChangeText={setEmail}
+          />
+          <Ionicons name="mail-outline" size={20} color="#6E6E73" />
+        </View>
+
+        {/* Pesan Status (Langsung muncul di Web & Mobile tanpa memblokir layar) */}
+        {statusMessage && (
+          <View
+            style={[
+              styles.statusBox,
+              statusMessage.type === "success"
+                ? styles.statusSuccess
+                : styles.statusError,
+            ]}
+          >
+            <Text style={styles.statusText}>{statusMessage.text}</Text>
+          </View>
+        )}
+
+        {/* Tombol Kirim */}
+        <TouchableOpacity
+          style={[styles.button, loading && { opacity: 0.7 }]}
+          activeOpacity={0.85}
+          onPress={handleResetPassword}
+          disabled={loading}
         >
-          <View style={styles.header}>
-            <TouchableOpacity
-              onPress={() => safeGoBack(router, "/signin")}
-              style={styles.backButton}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-            <Image
-              source={require("../../assets/images/freshia-logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-          </View>
-
-          {/* Form Lupa Kata Sandi */}
-          <View style={styles.formContainer}>
-            <Text style={styles.title}>Lupa Kata Sandi</Text>
-            <Text style={styles.subtitle}>
-              Masukkan email yang terdaftar. Kami akan mengirimkan tautan ke
-              Gmail Anda untuk mengatur ulang kata sandi.
-            </Text>
-
-            {/* Input Email */}
-            <Text style={styles.label}>Email</Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan email"
-                placeholderTextColor="#8E8E93"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={email}
-                onChangeText={setEmail}
-              />
-              <Ionicons name="mail-outline" size={20} color="#6E6E73" />
-            </View>
-
-            {/* Pesan Status (Langsung muncul di Web & Mobile tanpa memblokir layar) */}
-            {statusMessage && (
-              <View
-                style={[
-                  styles.statusBox,
-                  statusMessage.type === "success"
-                    ? styles.statusSuccess
-                    : styles.statusError,
-                ]}
-              >
-                <Text style={styles.statusText}>{statusMessage.text}</Text>
-              </View>
-            )}
-
-            {/* Tombol Kirim */}
-            <TouchableOpacity
-              style={[styles.button, loading && { opacity: 0.7 }]}
-              activeOpacity={0.85}
-              onPress={handleResetPassword}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>Kirim Tautan Reset</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Kembali ke Sign In */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Ingat kata sandi Anda? </Text>
-            <TouchableOpacity onPress={() => safeGoBack(router, "/signin")}>
-              <Text style={styles.footerLink}>Masuk di sini</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </LinearGradient>
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.buttonText}>Kirim Tautan Reset</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    </AuthResponsiveShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 70,
-    paddingBottom: 36,
-    justifyContent: "space-between",
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: 40,
-  },
-  backButton: {
-    position: "absolute",
-    left: 0,
-    top: -10,
-    zIndex: 1,
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-  },
-  logo: {
-    width: 200,
-    height: 200,
-    top: 20,
-  },
   formContainer: {
     width: "100%",
   },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "700",
     fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
-    marginBottom: 20,
-    top: -20,
+    marginBottom: 8,
   },
   subtitle: {
     fontSize: 13,
     fontFamily: "Poppins_400Regular",
     color: "#E0D6D6",
     lineHeight: 20,
-    marginBottom: 24,
-    top: -30,
+    marginBottom: 22,
   },
   label: {
     fontSize: 13,
@@ -240,18 +178,19 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#E5E5EA",
-    borderRadius: 25,
-    paddingHorizontal: 18,
+    backgroundColor: "#F2F2F7",
+    borderRadius: 16,
+    paddingHorizontal: 16,
     height: 50,
     marginBottom: 16,
   },
   input: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13.5,
     fontFamily: "Poppins_400Regular",
     color: "#1C1C1E",
     paddingRight: 10,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
   statusBox: {
     padding: 12,
@@ -277,14 +216,14 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: "#CD2525",
     height: 50,
-    borderRadius: 26,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 8,
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "600",
     fontFamily: "Poppins_600SemiBold",
   },
@@ -292,17 +231,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 32,
   },
   footerText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 12.5,
     fontFamily: "Poppins_400Regular",
   },
   footerLink: {
-    color: "#FF2E2E",
+    color: "#FF6B6B",
     fontSize: 13,
     fontWeight: "700",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Poppins_600SemiBold",
   },
 });
