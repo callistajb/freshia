@@ -1,147 +1,124 @@
-# Welcome to your Expo app 👋
+# FRESHIA — AI Fruit Freshness & Zero-Waste Assistant
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**Mata Kuliah:** IF670L — Cross Mobile Platform (UAS Praktikum Ganjil 2026/2027)  
+**Dosen:** Vincentius Kurniawan  
+**Universitas Multimedia Nusantara (UMN)**
 
-## Get started
+---
 
-1. Install dependencies
+## 1. Informasi Kelompok (Kelompok 5)
 
+| No | Nama Lengkap | NIM | Peran |
+| :-: | :--- | :--- | :--- |
+| 1 | **Callista Jasmine Bandono** | `00000110963` | Full-Stack Architecture, AI Pipeline, Backend Proxy & Deployment |
+| 2 | **Alya Azzahra** | `00000109443` | Autentikasi, Pengujian QA, Dokumentasi & Pengelolaan Risiko |
+| 3 | **Alya Virgia Aurelline** | `00000111025` | UI/UX Design, Halaman Resep, Bookmark & Profil |
+| 4 | **Rio Hawari Putra Hakim** | `00000109470` | Scanner, Integrasi Database & Fitur History/Reminder |
+
+---
+
+## 2. Tautan Rilis, Repositori & Berkas Besar
+
+- **GitHub Repository:** https://github.com/callistajb/freshia
+- **Live Production Web & Server API (Expo EAS Hosting):** https://freshia.expo.app
+- **Signed Release Android `.apk` (Expo EAS Build — Build ID `d3413d8c`):**  
+  https://expo.dev/artifacts/eas/3GjWvFX4c7uFVVk_EDS_0yEdJnyJ69VhqgRJiqvWktA.apk
+- **Halaman Detail EAS Build:**  
+  https://expo.dev/accounts/callistajb/projects/freshia/builds/d3413d8c-08ac-4a72-92e0-6ee727bdbaf3
+- **Google Drive Mirror (Video Demo 5–7 Menit & File `.apk` 129 MB):**  
+  `[Tempel link Google Drive folder/file yang sudah di-set Anyone with the link -> Viewer di sini]`
+
+---
+
+## 3. Kredensial Akun Demo (Testing Account)
+
+Penguji/dosen dapat langsung mencoba aplikasi menggunakan salah satu cara berikut:
+- **Opsi 1 — Google Sign-In:** Klik tombol **Google** pada halaman *Sign In* (mendukung Web & Android `.apk` melalui callback `freshia:///expo-auth-session`).
+- **Opsi 2 — Daftar Akun Uji Baru (Email/Password):** Klik **Sign Up** → masukkan nama & email uji (mis. `demo.freshia@example.com`, kata sandi minimal 6 karakter) → langsung aktif tanpa verifikasi manual.
+
+*(Sesuai ketentuan keamanan UAS, tidak ada kata sandi pribadi asli yang dicantumkan di repositori maupun README ini.)*
+
+---
+
+## 4. Ringkasan Fitur & Arsitektur
+
+- **Framework:** React Native `0.88.1`, React `19.3.0`, TypeScript `6.0`, Expo SDK `58`, Expo Router (`web.output: "static"` + `apiRoutes: true` → 21 static routes + 4 server API routes).
+- **Zero-Secret Backend Proxy (`src/app/api/*+api.ts` & `src/server/authGuard.ts`):**
+  - `POST /api/analyze` — Roboflow object detection + Gemini Vision multi-model fallback.
+  - `POST /api/estimate-scale` — AI Auto-Scale Estimation untuk Mode Bisnis & Mode Pribadi.
+  - `POST /api/recipes` — Generator resep zero-waste adaptif.
+  - `POST /api/upload` — Signed upload foto buah ke Cloudinary (SHA-1 di sisi server).
+  - Seluruh endpoint dilindungi verifikasi **Firebase ID Token (`Authorization: Bearer <token>`)**, sliding-window rate limiter per UID, dan batas ukuran payload (`6 MB` / `16 KB`).
+- **Cloud Database & Offline-First:** Firebase Authentication + Cloud Firestore (`firestore.rules` dengan isolasi kepemilikan `request.auth.uid`) + cache lokal `AsyncStorage` (pembacaan instan & bookmark resep offline).
+- **Native Device Features:**
+  - Kamera & Galeri (`expo-camera`, `expo-image-picker`) dengan kompresi gambar `640px` (`expo-image-manipulator`).
+  - Notifikasi Lokal Terjadwal di HP (`expo-notifications`, `src/utils/fruitNotifications.ts`) — otomatis menjadwalkan pengingat saat buah **matang optimal** *(khusus buah yang dipindai saat mentah)*, **H-1 (24 jam)**, dan **12 jam** sebelum lewat masa layak makan, lengkap dengan tombol **Tes Notifikasi HP** di halaman Profil.
+- **Tampilan Dual-Mode Responsif:**
+  - **Desktop / Tablet Web (`>= 900px`):** Landing hero 2 kolom, kartu auth split-screen, Sidebar navigasi kiri permanen (`WebDesktopShell.tsx`), dan grid 2 kolom di History & Resep.
+  - **Mobile (Android / iOS / Mobile Browser):** Floating bottom tab bar, modal konfirmasi hapus modern, dan collapsible compact header di halaman Profil.
+
+---
+
+## 5. Cara Menjalankan Proyek Secara Lokal
+
+### Prasyarat
+- Node.js **v20+** (disarankan Node.js 22/24) & npm.
+- Aplikasi **Expo Go** di HP (opsional, untuk uji dev cepat) atau perangkat Android untuk menginstal `.apk`.
+
+### Langkah-langkah
+1. **Clone repositori**
+   ```bash
+   git clone https://github.com/callistajb/freshia.git
+   cd freshia
+   ```
+2. **Install dependensi**
    ```bash
    npm install
    ```
-
-2. Start the app
-
+3. **Konfigurasi Environment Variables**
+   Salin `.env.example` menjadi `.env`:
    ```bash
-   npx expo start
+   cp .env.example .env
+   ```
+   Lalu isi variabel berikut di `.env`:
+   - **Client Public (`EXPO_PUBLIC_FIREBASE_*`):** konfigurasi Firebase Web SDK.
+   - **Server-Only Secrets (TIDAK memakai awalan `EXPO_PUBLIC_`):** `GEMINI_API_KEY`, `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `FIREBASE_WEB_API_KEY`.
+4. **Jalankan server pengembangan**
+   ```bash
+   npx expo start -c
+   ```
+   - Tekan `w` untuk membuka versi Web (`http://localhost:8081`).
+   - Scan QR Code untuk membuka di perangkat seluler (atau `npx expo start --tunnel` jika berbeda jaringan Wi-Fi).
+5. **Menjalankan Pengujian & Audit Keamanan**
+   ```bash
+   npx tsc --noEmit
+   npm test
+   node run_security_and_live_api_tests.mjs
    ```
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 6. Struktur Isi ZIP Pengumpulan (`Kelompok5_FRESHIA.zip`)
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+Kelompok5_FRESHIA.zip
+├── README.md
+├── 01_Final_Report/
+│   └── GC_Kelompok5_FinalReport.pdf
+├── 02_Source_Code/                # Full-stack app + 4 API routes + tests (tanpa node_modules, dist, .env)
+├── 03_Backend_and_Database/
+│   ├── api_routes/                # Salinan referensi 4 Server API Routes + authGuard.ts
+│   └── firestore.rules            # Skema & aturan keamanan 5 koleksi Cloud Firestore
+├── 04_APK_Release/
+│   └── LINK_APK_FRESHIA.txt       # Tautan download langsung Signed Release APK (EAS Build)
+├── 05_Testing_Evidence/
+│   ├── typecheck_result.txt
+│   ├── unit_test_and_coverage.txt
+│   ├── security_and_live_api_audit.txt
+│   ├── Rangkuman_Testing_FRESHIA.pdf
+│   └── Keselarasan_Testing_Materi12_FRESHIA.pdf
+├── 06_Demo_Video/
+│   └── LINK_VIDEO_DEMO.txt        # Panduan & slot tautan Google Drive Video Demo (5-7 menit)
+└── 07_Presentation_Slides/
+    └── PPT_Final_Kelompok5_FRESHIA.pdf
 ```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-
-PENJELASAN RUNNING 2
-
-# Freshia 📱
-
-Aplikasi mobile berbasis [Expo](https://expo.dev) dan React Native (Expo Router) dengan direktori utama di `src/app`.
-
----
-
-## 🚀 Persiapan Awal (Saat Pertama Kali Clone)
-
-Jika Anda baru pertama kali mengunduh/clone proyek ini ke laptop baru, ikuti langkah berikut:
-
-1. **Instal seluruh dependensi proyek**
-
-   ```bash
-   npm install
-   ```
-
-2. **Konfigurasi Environment Variables (`.env`)**
-   Buat file bernama `.env` di folder utama proyek (sejajar dengan `package.json`), lalu isi dengan kredensial API berikut:
-
-   ```env
-   EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=isi_cloud_name_anda
-   EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET=isi_upload_preset_anda
-   EXPO_PUBLIC_GEMINI_API_KEY=isi_gemini_api_key_anda
-   EXPO_PUBLIC_ROBOFLOW_API_KEY=isi_roboflow_api_key_anda
-   EXPO_PUBLIC_ROBOFLOW_MODEL_ID=isi_roboflow_model_id_anda
-   ```
-
-   _(Minta nilai kredensial `.env` yang aktif kepada pemilik/rekan tim proyek)._
-
-3. **Jalankan aplikasi**
-   ```bash
-   npx expo start -c
-   ```
-
----
-
-## 🔄 Panduan Setiap Kali Melakukan `git pull` Baru
-
-Setiap kali Anda menarik pembaruan terbaru dari repositori (`git pull`), biasakan menjalankan langkah berikut agar tidak terjadi error library atau cache lama:
-
-1. **Tarik pembaruan kode terbaru**
-
-   ```bash
-   git pull origin main
-   ```
-
-   _(Sesuaikan `main` dengan nama branch yang digunakan)._
-
-2. **Perbarui package jika ada penambahan library baru**
-
-   ```bash
-   npm install
-   ```
-
-3. **Jalankan ulang Expo dengan membersihkan cache (`-c`)**
-
-   ```bash
-   npx expo start -c
-   ```
-
-4. **Buka aplikasi di perangkat Anda:**
-   - **Android / iOS (Expo Go):** Scan QR Code yang muncul di terminal menggunakan aplikasi **Expo Go** (Android) atau kamera bawaan (iOS).
-   - **Web:** Tekan tombol `w` di terminal atau buka `http://localhost:8081`.
-
----
-
-## 🛠️ Solusi Masalah Umum (Troubleshooting)
-
-- **Error `Unable to resolve "<nama-package>"` (misalnya `expo-linear-gradient`):**
-  Ada library baru yang belum terinstal di laptop Anda. Jalankan perintah:
-
-  ```bash
-  npx expo install <nama-package>
-  npx expo start -c
-  ```
-
-- **Error `Request timed out` saat membuka di Expo Go (iOS / Android):**
-  Biasanya terjadi karena perbedaan jaringan Wi-Fi atau terblokir Windows Firewall. Jalankan Expo menggunakan mode tunnel:
-
-  ```bash
-  npx expo start --tunnel
-  ```
-
-- **Perubahan `.env` tidak terbaca:**
-  Hentikan server (`Ctrl + C`), lalu jalankan ulang dengan membersihkan cache:
-  ```bash
-  npx expo start -c
-  ```
